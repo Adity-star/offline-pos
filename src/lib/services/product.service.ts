@@ -170,6 +170,7 @@ export const productService = {
           { name: { contains: query } },
           { sku: { contains: query } },
           { barcode: { contains: query } },
+          { category: { name: { contains: query } } },
         ],
       },
       include: { category: true },

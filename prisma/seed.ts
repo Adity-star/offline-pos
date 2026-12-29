@@ -22,7 +22,19 @@ async function main() {
     console.log(`Created default settings`)
   }
 
-  const categories = ['Electronics', 'Groceries', 'Clothing', 'Miscellaneous']
+  const categories = [
+    'Cables',
+    'Buds',
+    'Neckband',
+    'Charger',
+    'DC Charger',
+    'Car Charger',
+    'Glass',
+    'Power Bank',
+    'Speaker Battery',
+    'Battery',
+    'Repairing',
+  ]
   for (const name of categories) {
     await prisma.category.upsert({
       where: { name },

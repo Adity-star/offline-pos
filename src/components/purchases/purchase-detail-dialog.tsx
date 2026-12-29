@@ -7,18 +7,21 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 import { Badge } from '@/components/ui/badge'
-import { FileText, Calendar, Building2, User } from 'lucide-react'
+import { Button } from '@/components/ui/button'
+import { FileText, Calendar, Building2, User, Banknote } from 'lucide-react'
 
 interface PurchaseDetailDialogProps {
   open: boolean
   onOpenChange: (open: boolean) => void
   purchase: any | null
+  onPayDue?: (purchase: any) => void
 }
 
 export function PurchaseDetailDialog({
   open,
   onOpenChange,
   purchase,
+  onPayDue,
 }: PurchaseDetailDialogProps) {
   if (!purchase) return null
 
@@ -155,10 +158,24 @@ export function PurchaseDetailDialog({
                 <span>₹{Number(purchase.paidAmount).toFixed(2)}</span>
               </div>
               {Number(purchase.dueAmount) > 0 && (
-                <div className="flex justify-between text-destructive font-bold text-xs">
-                  <span>Balance Pending Dues:</span>
-                  <span>₹{Number(purchase.dueAmount).toFixed(2)}</span>
-                </div>
+                <>
+                  <div className="flex justify-between text-destructive font-bold text-xs">
+                    <span>Balance Pending Dues:</span>
+                    <span>₹{Number(purchase.dueAmount).toFixed(2)}</span>
+                  </div>
+                  {purchase.supplierId && onPayDue && (
+                    <div className="pt-2">
+                      <Button
+                        size="sm"
+                        className="w-full"
+                        onClick={() => onPayDue(purchase)}
+                      >
+                        <Banknote className="h-4 w-4 mr-1.5" />
+                        Clear / Pay Due (₹{Number(purchase.dueAmount).toFixed(2)})
+                      </Button>
+                    </div>
+                  )}
+                </>
               )}
             </div>
           </div>

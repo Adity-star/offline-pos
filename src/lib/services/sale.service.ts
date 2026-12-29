@@ -50,6 +50,8 @@ export interface SaleFilters {
 
   customerId?: string
 
+  paymentMode?: PaymentMode
+
   paymentStatus?: PaymentStatus
 
   dateFrom?: string
@@ -456,6 +458,7 @@ export const saleService = {
     const {
       search,
       customerId,
+      paymentMode,
       paymentStatus,
       dateFrom,
       dateTo,
@@ -489,6 +492,10 @@ export const saleService = {
           customerId,
         }),
 
+        ...(paymentMode && {
+          paymentMode,
+        }),
+
         ...(paymentStatus && {
           paymentStatus,
         }),
@@ -498,13 +505,13 @@ export const saleService = {
               createdAt: {
                 ...(dateFrom && {
                   gte: new Date(
-                    dateFrom
+                    `${dateFrom}T00:00:00`
                   ),
                 }),
 
                 ...(dateTo && {
                   lte: new Date(
-                    `${dateTo}T23:59:59`
+                    `${dateTo}T23:59:59.999`
                   ),
                 }),
               },

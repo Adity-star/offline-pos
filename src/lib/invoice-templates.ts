@@ -234,7 +234,6 @@ export const generateThermalReceiptHTML = (
   .totals-row { display: flex; justify-content: space-between; margin: 2px 0; font-size: 11px; }
   .grand-total { font-size: 16px; font-weight: bold; padding-top: 4px; border-top: 1px dashed #000; margin-top: 2px; }
   .footer { font-size: 10px; text-align: center; margin-top: 8px; }
-  .qr-code { width: 56px; height: 56px; margin: 4px auto; display: block; border: 1px solid #000; }
 </style>
 </head>
 <body>
@@ -245,8 +244,6 @@ export const generateThermalReceiptHTML = (
   ${settings.storeCity ? `<div class="info-sm">${settings.storeCity}</div>` : ''}
   ${settings.storeMobile ? `<div class="info-sm">Ph: ${settings.storeMobile}</div>` : ''}
   ${settings.gstNumber ? `<div class="info-sm">GSTIN: ${settings.gstNumber}</div>` : ''}
-  <img src="./qrcode.jpg" alt="Payment QR Code" class="qr-code" />
-  <div style="font-size:8px;margin-top:1px">Scan to Pay</div>
 </div>
 
 <div class="sep" style="padding-bottom:4px">

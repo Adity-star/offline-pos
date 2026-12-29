@@ -52,6 +52,32 @@ export default function PurchasesPage() {
   
   const [paymentDialogOpen, setPaymentDialogOpen] = useState(false)
   const [selectedSupplierForPay, setSelectedSupplierForPay] = useState<any>(null)
+  const [selectedPurchaseForPay, setSelectedPurchaseForPay] = useState<{
+    id: string
+    purchaseNumber: string
+    dueAmount: number
+  } | null>(null)
+
+  const handleOpenPurchasePayment = (purchase: any) => {
+    if (!purchase.supplierId) {
+      toast.error('Link this purchase to a supplier to record a due payment')
+      return
+    }
+    const matchedSupplier = suppliers.find((s) => s.id === purchase.supplierId)
+    setSelectedSupplierForPay({
+      id: purchase.supplierId,
+      name: matchedSupplier?.name || purchase.supplierName,
+      pendingAmount: Number(
+        matchedSupplier?.pendingAmount ?? purchase.supplier?.pendingAmount ?? purchase.dueAmount
+      ),
+    })
+    setSelectedPurchaseForPay({
+      id: purchase.id,
+      purchaseNumber: purchase.purchaseNumber,
+      dueAmount: Number(purchase.dueAmount),
+    })
+    setPaymentDialogOpen(true)
+  }
 
   const [detailDialogOpen, setDetailDialogOpen] = useState(false)
   const [selectedPurchaseForDetail, setSelectedPurchaseForDetail] = useState<any>(null)
@@ -322,16 +348,29 @@ export default function PurchasesPage() {
                         </Badge>
                       </td>
                       <td className="p-3 text-center">
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => {
-                            setSelectedPurchaseForDetail(p)
-                            setDetailDialogOpen(true)
-                          }}
-                        >
-                          <Eye className="h-4 w-4 mr-1" /> View
-                        </Button>
+                        <div className="flex items-center justify-center gap-1">
+                          {p.dueAmount > 0 && p.supplierId && (
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              className="h-8 text-xs text-emerald-700 dark:text-emerald-400 border-emerald-300"
+                              onClick={() => handleOpenPurchasePayment(p)}
+                            >
+                              <Banknote className="h-3.5 w-3.5 mr-1" /> Pay Due
+                            </Button>
+                          )}
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            className="h-8 text-xs"
+                            onClick={() => {
+                              setSelectedPurchaseForDetail(p)
+                              setDetailDialogOpen(true)
+                            }}
+                          >
+                            <Eye className="h-4 w-4 mr-1" /> View
+                          </Button>
+                        </div>
                       </td>
                     </tr>
                   ))
@@ -424,6 +463,7 @@ export default function PurchasesPage() {
                               className="h-8 text-xs text-emerald-700 dark:text-emerald-400 border-emerald-300"
                               onClick={() => {
                                 setSelectedSupplierForPay(s)
+                                setSelectedPurchaseForPay(null)
                                 setPaymentDialogOpen(true)
                               }}
                             >
@@ -473,8 +513,14 @@ export default function PurchasesPage() {
 
       <SupplierPaymentDialog
         open={paymentDialogOpen}
-        onOpenChange={setPaymentDialogOpen}
+        onOpenChange={(open) => {
+          setPaymentDialogOpen(open)
+          if (!open) setSelectedPurchaseForPay(null)
+        }}
         supplier={selectedSupplierForPay}
+        purchaseId={selectedPurchaseForPay?.id}
+        purchaseNumber={selectedPurchaseForPay?.purchaseNumber}
+        purchaseDueAmount={selectedPurchaseForPay?.dueAmount}
         onSuccess={() => {
           loadPurchases()
           loadSuppliers()
@@ -485,6 +531,10 @@ export default function PurchasesPage() {
         open={detailDialogOpen}
         onOpenChange={setDetailDialogOpen}
         purchase={selectedPurchaseForDetail}
+        onPayDue={(purchase) => {
+          setDetailDialogOpen(false)
+          handleOpenPurchasePayment(purchase)
+        }}
       />
     </div>
   )

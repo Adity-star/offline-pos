@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
-import { FileText, Printer, Search, Filter, IndianRupee } from 'lucide-react'
+import { FileText, Printer, Search, Filter, IndianRupee, Banknote, Smartphone, CreditCard, Building2, Calendar, X } from 'lucide-react'
 import { toast } from 'sonner'
 import { printSaleById } from '@/lib/print-invoice'
 import { format } from 'date-fns'
@@ -37,6 +37,13 @@ import {
 } from '@/components/ui/dialog'
 import { Label } from '@/components/ui/label'
 
+const PAYMENT_MODE_STYLES: Record<string, { label: string; className: string; icon: any }> = {
+  CASH: { label: 'Cash', className: 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800', icon: Banknote },
+  UPI: { label: 'UPI', className: 'bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-950/40 dark:text-blue-300 dark:border-blue-800', icon: Smartphone },
+  CARD: { label: 'Card', className: 'bg-purple-50 text-purple-700 border-purple-200 dark:bg-purple-950/40 dark:text-purple-300 dark:border-purple-800', icon: CreditCard },
+  CREDIT: { label: 'Credit', className: 'bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-800', icon: Building2 },
+}
+
 export default function SalesPage() {
   const router = useRouter()
   const [sales, setSales] = useState<any[]>([])
@@ -46,6 +53,9 @@ export default function SalesPage() {
   const [search, setSearch] = useState('')
   const debouncedSearch = useDebounce(search, 500)
   const [statusFilter, setStatusFilter] = useState<string>('ALL')
+  const [paymentModeFilter, setPaymentModeFilter] = useState<string>('ALL')
+  const [dateFrom, setDateFrom] = useState('')
+  const [dateTo, setDateTo] = useState('')
   const [page, setPage] = useState(1)
   const [limit] = useState(15)
   const [printingId, setPrintingId] = useState<string | null>(null)
@@ -139,6 +149,9 @@ export default function SalesPage() {
         limit: String(limit),
         ...(debouncedSearch && { search: debouncedSearch }),
         ...(statusFilter !== 'ALL' && { paymentStatus: statusFilter }),
+        ...(paymentModeFilter !== 'ALL' && { paymentMode: paymentModeFilter }),
+        ...(dateFrom && { dateFrom }),
+        ...(dateTo && { dateTo }),
       })
       const res = await fetch(`/api/sales?${query}`)
       const data = await res.json()
@@ -154,14 +167,27 @@ export default function SalesPage() {
 
   useEffect(() => {
     fetchSales()
-  }, [page, limit, debouncedSearch, statusFilter])
+  }, [page, limit, debouncedSearch, statusFilter, paymentModeFilter, dateFrom, dateTo])
+
+  const hasActiveFilters = Boolean(
+    search || statusFilter !== 'ALL' || paymentModeFilter !== 'ALL' || dateFrom || dateTo
+  )
+
+  const clearFilters = () => {
+    setSearch('')
+    setStatusFilter('ALL')
+    setPaymentModeFilter('ALL')
+    setDateFrom('')
+    setDateTo('')
+    setPage(1)
+  }
 
   return (
     <div className="flex h-full flex-col space-y-6 p-6">
       <PageHeader title="Sales History" />
 
-      <div className="flex items-center gap-4">
-        <div className="relative flex-1 max-w-md">
+      <div className="flex flex-wrap items-center gap-3">
+        <div className="relative flex-1 min-w-[220px] max-w-md">
           <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
           <Input
             placeholder="Search by Invoice # or Customer..."
@@ -173,12 +199,31 @@ export default function SalesPage() {
             }}
           />
         </div>
+
+        <Select value={paymentModeFilter} onValueChange={(val) => {
+          setPaymentModeFilter(val || 'ALL')
+          setPage(1)
+        }}>
+          <SelectTrigger className="w-[160px]">
+            <div className="flex items-center gap-2">
+              <CreditCard className="w-4 h-4" />
+              <SelectValue placeholder="Payment Mode" />
+            </div>
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="ALL">All Payments</SelectItem>
+            <SelectItem value="CASH">Cash</SelectItem>
+            <SelectItem value="UPI">UPI</SelectItem>
+            <SelectItem value="CARD">Card</SelectItem>
+            <SelectItem value="CREDIT">Credit</SelectItem>
+          </SelectContent>
+        </Select>
         
-<Select value={statusFilter} onValueChange={(val) => {
-           setStatusFilter(val || 'ALL')
-           setPage(1)
-         }}>
-          <SelectTrigger className="w-[180px]">
+        <Select value={statusFilter} onValueChange={(val) => {
+          setStatusFilter(val || 'ALL')
+          setPage(1)
+        }}>
+          <SelectTrigger className="w-[155px]">
             <div className="flex items-center gap-2">
               <Filter className="w-4 h-4" />
               <SelectValue placeholder="Filter Status" />
@@ -191,6 +236,42 @@ export default function SalesPage() {
             <SelectItem value="UNPAID">Unpaid</SelectItem>
           </SelectContent>
         </Select>
+
+        <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5 text-sm text-muted-foreground">
+            <Calendar className="w-4 h-4" />
+            <Input
+              type="date"
+              aria-label="From date"
+              className="w-[148px]"
+              value={dateFrom}
+              max={dateTo || undefined}
+              onChange={(e) => {
+                setDateFrom(e.target.value)
+                setPage(1)
+              }}
+            />
+          </div>
+          <span className="text-muted-foreground text-sm">to</span>
+          <Input
+            type="date"
+            aria-label="To date"
+            className="w-[148px]"
+            value={dateTo}
+            min={dateFrom || undefined}
+            onChange={(e) => {
+              setDateTo(e.target.value)
+              setPage(1)
+            }}
+          />
+        </div>
+
+        {hasActiveFilters && (
+          <Button variant="ghost" size="sm" onClick={clearFilters} className="h-9">
+            <X className="w-4 h-4 mr-1" />
+            Clear
+          </Button>
+        )}
       </div>
 
       <div className="rounded-md border bg-card flex-1 overflow-auto">
@@ -200,6 +281,7 @@ export default function SalesPage() {
               <TableHead>Date</TableHead>
               <TableHead>Invoice #</TableHead>
               <TableHead>Customer</TableHead>
+              <TableHead>Payment</TableHead>
               <TableHead>Status</TableHead>
               <TableHead className="text-right">Grand Total</TableHead>
               <TableHead className="text-right">Paid</TableHead>
@@ -210,13 +292,13 @@ export default function SalesPage() {
           <TableBody>
             {loading ? (
               <TableRow>
-                <TableCell colSpan={8} className="h-24 text-center">
+                <TableCell colSpan={9} className="h-24 text-center">
                   <PageLoading />
                 </TableCell>
               </TableRow>
             ) : sales.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={8} className="h-48 text-center">
+                <TableCell colSpan={9} className="h-48 text-center">
                   <EmptyState
                     title="No sales found"
                     description="No invoices match your current filters."
@@ -228,6 +310,13 @@ export default function SalesPage() {
                 const paidAmount = Number(sale.paidAmount || 0)
                 const dueAmount = Number(sale.dueAmount || 0)
                 const grandTotal = Number(sale.grandTotal || 0)
+                const modeKey = String(sale.paymentMode || 'CASH').toUpperCase()
+                const modeConfig = PAYMENT_MODE_STYLES[modeKey] || {
+                  label: modeKey,
+                  className: 'bg-muted text-foreground border-border',
+                  icon: Banknote,
+                }
+                const ModeIcon = modeConfig.icon
                 
                 return (
                   <TableRow 
@@ -238,6 +327,12 @@ export default function SalesPage() {
                     <TableCell>{format(new Date(sale.createdAt), 'dd MMM yyyy, hh:mm a')}</TableCell>
                     <TableCell className="font-medium text-muted-foreground">{sale.invoiceNumber}</TableCell>
                     <TableCell>{sale.customerName}</TableCell>
+                    <TableCell>
+                      <span className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md border text-xs font-medium ${modeConfig.className}`}>
+                        <ModeIcon className="w-3.5 h-3.5" />
+                        {modeConfig.label}
+                      </span>
+                    </TableCell>
                     <TableCell>
                       <span className={`inline-flex px-2 py-1 rounded text-xs font-semibold
                         ${sale.paymentStatus === 'PAID' ? 'bg-emerald-100 text-emerald-700' : 

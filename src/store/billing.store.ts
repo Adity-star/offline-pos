@@ -55,7 +55,7 @@ export const useBillingStore = create<BillingState>()(
     (set, get) => ({
       items: [],
       customer: { name: '', mobile: '' },
-      discountType: 'percentage',
+      discountType: 'amount',
       discountValue: 0,
       labourCost: 0,
       pendingAmount: 0,
@@ -127,7 +127,7 @@ export const useBillingStore = create<BillingState>()(
       clearCart: () => set({
         items: [],
         customer: { name: '', mobile: '' },
-        discountType: 'percentage',
+        discountType: 'amount',
         discountValue: 0,
         labourCost: 0,
         pendingAmount: 0,

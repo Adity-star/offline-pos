@@ -470,10 +470,17 @@ export async function initializeDatabase() {
 
 
   const categories = [
-    'Electronics',
-    'Miscellaneous',
-    'Hardware',
-    "Electrical"
+    'Cables',
+    'Buds',
+    'Neckband',
+    'Charger',
+    'DC Charger',
+    'Car Charger',
+    'Glass',
+    'Power Bank',
+    'Speaker Battery',
+    'Battery',
+    'Repairing',
   ]
 
   for (const name of categories) {

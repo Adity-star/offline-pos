@@ -43,6 +43,31 @@ function mapPaymentMode(mode: unknown): PaymentMode {
   }
 }
 
+function mapPaymentModeFilter(
+  mode: unknown
+): PaymentMode | undefined {
+  if (!mode) return undefined
+
+  const value = String(mode).toUpperCase()
+
+  switch (value) {
+    case PaymentModes.CASH:
+      return PaymentModes.CASH
+
+    case PaymentModes.UPI:
+      return PaymentModes.UPI
+
+    case PaymentModes.CARD:
+      return PaymentModes.CARD
+
+    case PaymentModes.CREDIT:
+      return PaymentModes.CREDIT
+
+    default:
+      return undefined
+  }
+}
+
 function mapPaymentStatus(
   status: unknown
 ): PaymentStatus | undefined {
@@ -74,6 +99,10 @@ export async function GET(request: NextRequest) {
 
       customerId:
         params.get('customerId') || undefined,
+
+      paymentMode: mapPaymentModeFilter(
+        params.get('paymentMode')
+      ),
 
       paymentStatus: mapPaymentStatus(
         params.get('paymentStatus')

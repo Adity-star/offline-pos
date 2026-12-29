@@ -103,17 +103,17 @@ export function BillingSummary({ onCompleteSale, onPrint, isSubmitting, isPrinti
               <div className="flex bg-muted rounded-md p-1">
                 <button
                   type="button"
-                  className={`px-3 py-1 text-sm rounded ${discountType === 'percentage' ? 'bg-background shadow-sm' : ''}`}
-                  onClick={() => setDiscount('percentage', discountValue)}
-                >
-                  %
-                </button>
-                <button
-                  type="button"
                   className={`px-3 py-1 text-sm rounded ${discountType === 'amount' ? 'bg-background shadow-sm' : ''}`}
                   onClick={() => setDiscount('amount', discountValue)}
                 >
                   ₹
+                </button>
+                <button
+                  type="button"
+                  className={`px-3 py-1 text-sm rounded ${discountType === 'percentage' ? 'bg-background shadow-sm' : ''}`}
+                  onClick={() => setDiscount('percentage', discountValue)}
+                >
+                  %
                 </button>
               </div>
               <Input

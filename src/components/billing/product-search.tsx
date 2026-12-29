@@ -30,10 +30,10 @@ export function ProductSearch() {
     const fetchProducts = async () => {
       setLoading(true)
       try {
-        let res = await fetch(`/api/products/search?q=${encodeURIComponent(debouncedQuery)}&limit=10`)
+        let res = await fetch(`/api/products/search?q=${encodeURIComponent(debouncedQuery)}&limit=50`)
         if (!res.ok) {
           // Fallback to /api/products?search= if search route fails
-          res = await fetch(`/api/products?search=${encodeURIComponent(debouncedQuery)}&limit=10`)
+          res = await fetch(`/api/products?search=${encodeURIComponent(debouncedQuery)}&limit=50`)
         }
 
         if (!res.ok) {
@@ -138,7 +138,7 @@ export function ProductSearch() {
           ref={inputRef}
           type="text"
           className="pl-10 h-14 text-lg w-full bg-white dark:bg-slate-900 border-2 rounded-xl focus-visible:ring-primary shadow-sm"
-          placeholder="Search by product name, SKU or barcode (F3 to focus)..."
+          placeholder="Search by product name, category, SKU or barcode (F3 to focus)..."
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           onKeyDown={handleKeyDown}
@@ -168,7 +168,10 @@ export function ProductSearch() {
                 >
                   <div className="flex flex-col">
                     <span className="font-medium">{product.name}</span>
-                    <span className="text-xs text-muted-foreground">SKU: {product.sku}</span>
+                    <span className="text-xs text-muted-foreground">
+                      SKU: {product.sku}
+                      {product.category?.name ? ` • ${product.category.name}` : ''}
+                    </span>
                   </div>
                   <div className="flex flex-col items-end">
                     <span className="font-bold text-primary">₹{product.sellingPrice}</span>

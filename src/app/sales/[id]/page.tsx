@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import { useParams, useRouter } from 'next/navigation'
-import { ArrowLeft, Printer, Trash2, IndianRupee, CheckCircle2, AlertCircle, Clock } from 'lucide-react'
+import { ArrowLeft, Printer, Trash2, IndianRupee, CheckCircle2, AlertCircle, Clock, Banknote, Smartphone, CreditCard, Building2 } from 'lucide-react'
 import { format } from 'date-fns'
 
 import { PageHeader } from '@/components/shared/page-header'
@@ -167,6 +167,17 @@ export default function SaleDetailPage() {
 
   const canRecordPayment = sale.paymentStatus !== 'PAID' && sale.customerId && dueAmount > 0
 
+  const modeKey = String(sale.paymentMode || 'CASH').toUpperCase()
+  const paymentModeMeta =
+    modeKey === 'UPI'
+      ? { label: 'UPI', className: 'bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-950/40 dark:text-blue-300 dark:border-blue-800', icon: Smartphone }
+      : modeKey === 'CARD'
+        ? { label: 'Card', className: 'bg-purple-50 text-purple-700 border-purple-200 dark:bg-purple-950/40 dark:text-purple-300 dark:border-purple-800', icon: CreditCard }
+        : modeKey === 'CREDIT'
+          ? { label: 'Credit', className: 'bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-800', icon: Building2 }
+          : { label: 'Cash', className: 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800', icon: Banknote }
+  const PaymentModeIcon = paymentModeMeta.icon
+
   return (
     <div className="flex flex-col h-full overflow-hidden">
       <div className="flex items-center justify-between p-6 pb-2 shrink-0">
@@ -312,6 +323,14 @@ export default function SaleDetailPage() {
                   <span className="font-bold">₹{dueAmount.toFixed(2)}</span>
                 </div>
               )}
+
+              <div className="flex justify-between items-center">
+                <span className="text-sm font-medium text-muted-foreground">Payment Mode</span>
+                <span className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md border text-xs font-medium ${paymentModeMeta.className}`}>
+                  <PaymentModeIcon className="w-3.5 h-3.5" />
+                  {paymentModeMeta.label}
+                </span>
+              </div>
 
               <div className={`pt-2 flex justify-between items-center p-2 rounded ${statusColor} bg-opacity-10`}>
                 <span className="text-sm font-medium flex items-center gap-1">
