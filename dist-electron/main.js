@@ -32,46 +32,46 @@ var __toESM = (mod, isNodeMode, target) => (target = mod != null ? __create(__ge
 // src/lib/prisma.ts
 function getDatabasePath() {
   if (!isProduction) {
-    const databaseDir = import_path3.default.join(
+    const databaseDir = import_path4.default.join(
       process.cwd(),
       "database"
     );
-    if (!import_fs3.default.existsSync(databaseDir)) {
-      import_fs3.default.mkdirSync(databaseDir, {
+    if (!import_fs4.default.existsSync(databaseDir)) {
+      import_fs4.default.mkdirSync(databaseDir, {
         recursive: true
       });
     }
-    return import_path3.default.join(
+    return import_path4.default.join(
       databaseDir,
       "shop.db"
     );
   }
-  const appData = process.env.APPDATA || import_path3.default.join(
+  const appData = process.env.APPDATA || import_path4.default.join(
     process.env.USERPROFILE || process.cwd(),
     "AppData",
     "Roaming"
   );
-  const appDir = import_path3.default.join(
+  const appDir = import_path4.default.join(
     appData,
     "ak-software"
   );
-  if (!import_fs3.default.existsSync(appDir)) {
-    import_fs3.default.mkdirSync(appDir, {
+  if (!import_fs4.default.existsSync(appDir)) {
+    import_fs4.default.mkdirSync(appDir, {
       recursive: true
     });
   }
-  return import_path3.default.join(
+  return import_path4.default.join(
     appDir,
     "shop.db"
   );
 }
-var import_config, import_path3, import_fs3, import_client, isProduction, dbPath, databaseUrl, globalForPrisma, prisma;
+var import_config, import_path4, import_fs4, import_client, isProduction, dbPath, databaseUrl, globalForPrisma, prisma;
 var init_prisma = __esm({
   "src/lib/prisma.ts"() {
     "use strict";
     import_config = require("dotenv/config");
-    import_path3 = __toESM(require("path"));
-    import_fs3 = __toESM(require("fs"));
+    import_path4 = __toESM(require("path"));
+    import_fs4 = __toESM(require("fs"));
     import_client = require("@prisma/client");
     isProduction = process.env.AK_ENV === "production" || process.env.NODE_ENV === "production";
     dbPath = getDatabasePath();
@@ -103,32 +103,32 @@ __export(init_db_exports, {
 function getDatabasePath2() {
   const isProduction2 = process.env.AK_ENV === "production" || process.env.NODE_ENV === "production";
   if (!isProduction2) {
-    return import_path4.default.join(
+    return import_path5.default.join(
       process.cwd(),
       "database",
       "shop.db"
     );
   }
-  const appData = process.env.APPDATA || import_path4.default.join(
+  const appData = process.env.APPDATA || import_path5.default.join(
     process.env.USERPROFILE || process.cwd(),
     "AppData",
     "Roaming"
   );
-  return import_path4.default.join(
+  return import_path5.default.join(
     appData,
     "ak-software",
     "shop.db"
   );
 }
 function getTemplateDatabasePath() {
-  if (import_electron7.app.isPackaged) {
-    return import_path4.default.join(
+  if (import_electron6.app.isPackaged) {
+    return import_path5.default.join(
       process.resourcesPath,
       "database",
       "shop-template.db"
     );
   }
-  return import_path4.default.join(
+  return import_path5.default.join(
     process.cwd(),
     "database",
     "shop-template.db"
@@ -137,14 +137,14 @@ function getTemplateDatabasePath() {
 function ensureDatabaseExists() {
   const dbPath2 = getDatabasePath2();
   const templatePath = getTemplateDatabasePath();
-  const dbDir = import_path4.default.dirname(dbPath2);
-  if (!import_fs4.default.existsSync(dbDir)) {
-    import_fs4.default.mkdirSync(dbDir, {
+  const dbDir = import_path5.default.dirname(dbPath2);
+  if (!import_fs5.default.existsSync(dbDir)) {
+    import_fs5.default.mkdirSync(dbDir, {
       recursive: true
     });
   }
-  const exists = import_fs4.default.existsSync(dbPath2);
-  const isEmpty = exists && import_fs4.default.statSync(dbPath2).size === 0;
+  const exists = import_fs5.default.existsSync(dbPath2);
+  const isEmpty = exists && import_fs5.default.statSync(dbPath2).size === 0;
   if (!exists || isEmpty) {
     console.log(
       "Database does not exist or is empty."
@@ -153,13 +153,13 @@ function ensureDatabaseExists() {
       "Looking for template:",
       templatePath
     );
-    if (!import_fs4.default.existsSync(templatePath)) {
+    if (!import_fs5.default.existsSync(templatePath)) {
       throw new Error(
         `Database template not found:
 ${templatePath}`
       );
     }
-    import_fs4.default.copyFileSync(
+    import_fs5.default.copyFileSync(
       templatePath,
       dbPath2
     );
@@ -469,10 +469,17 @@ async function initializeDatabase() {
     "Ensured default offline system user"
   );
   const categories = [
-    "Electronics",
-    "Miscellaneous",
-    "Hardware",
-    "Electrical"
+    "Cables",
+    "Buds",
+    "Neckband",
+    "Charger",
+    "DC Charger",
+    "Car Charger",
+    "Glass",
+    "Power Bank",
+    "Speaker Battery",
+    "Battery",
+    "Repairing"
   ];
   for (const name of categories) {
     await prisma.category.upsert({
@@ -488,57 +495,180 @@ async function initializeDatabase() {
     "Database initialization finished."
   );
 }
-var import_client2, import_electron7, import_fs4, import_path4;
+var import_client2, import_electron6, import_fs5, import_path5;
 var init_init_db = __esm({
   "src/lib/init-db.ts"() {
     "use strict";
     import_client2 = require("@prisma/client");
-    import_electron7 = require("electron");
-    import_fs4 = __toESM(require("fs"));
-    import_path4 = __toESM(require("path"));
+    import_electron6 = require("electron");
+    import_fs5 = __toESM(require("fs"));
+    import_path5 = __toESM(require("path"));
     init_prisma();
   }
 });
 
 // electron/main.ts
-var import_electron8 = require("electron");
-var import_path5 = __toESM(require("path"));
+var import_electron7 = require("electron");
+var import_path6 = __toESM(require("path"));
 var import_child_process = require("child_process");
-var import_fs5 = __toESM(require("fs"));
+var import_fs6 = __toESM(require("fs"));
 
 // electron/ipc/printer.ipc.ts
-var import_electron3 = require("electron");
+var import_electron2 = require("electron");
+
+// electron/printers/print-helper.ts
+var import_electron = require("electron");
+var import_fs = __toESM(require("fs"));
+var import_os = __toESM(require("os"));
+var import_path = __toESM(require("path"));
+var VIRTUAL_PRINTER_PATTERN = /microsoft print to pdf|print to pdf|xps document writer|onenote|fax|send to onenote|adobe pdf|foxit.*pdf|cutepdf|pdfcreator|nitro pdf/i;
+function extractTitle(html) {
+  const match = html.match(/<title[^>]*>([^<]+)<\/title>/i);
+  if (!match) return null;
+  const cleaned = match[1].replace(/[<>:"/\\|?*\x00-\x1f]/g, "-").replace(/\s+/g, " ").trim();
+  return cleaned || null;
+}
+function getParentWindow(excludeWin) {
+  const focused = import_electron.BrowserWindow.getFocusedWindow();
+  if (focused && focused !== excludeWin && !focused.isDestroyed()) {
+    return focused;
+  }
+  return import_electron.BrowserWindow.getAllWindows().find(
+    (w) => w !== excludeWin && !w.isDestroyed()
+  );
+}
+async function loadHtmlIntoWindow(win, htmlContent) {
+  const tempFile = import_path.default.join(
+    import_os.default.tmpdir(),
+    `ak-pos-print-${Date.now()}-${Math.random().toString(36).slice(2, 8)}.html`
+  );
+  await import_fs.default.promises.writeFile(tempFile, htmlContent, "utf-8");
+  await new Promise((resolve, reject) => {
+    let settled = false;
+    const finish = (err) => {
+      if (settled) return;
+      settled = true;
+      if (err) reject(err);
+      else resolve();
+    };
+    win.webContents.once("did-finish-load", () => {
+      setTimeout(() => finish(), 150);
+    });
+    win.webContents.once("did-fail-load", (_e, code, desc) => {
+      finish(new Error(`Failed to load invoice for printing (${code}): ${desc}`));
+    });
+    win.loadFile(tempFile).catch((err) => {
+      finish(err instanceof Error ? err : new Error(String(err)));
+    });
+  });
+  return tempFile;
+}
+async function saveWindowAsPdf(win, htmlContent, options) {
+  const title = extractTitle(htmlContent);
+  const timestamp = (/* @__PURE__ */ new Date()).toISOString().slice(0, 10);
+  const defaultFileName = `${title || `${options.defaultPrefix}-${timestamp}`}.pdf`;
+  const defaultPath = import_path.default.join(import_electron.app.getPath("documents"), defaultFileName);
+  const parent = getParentWindow(win);
+  const dialogOptions = {
+    title: "Save Bill as PDF",
+    defaultPath,
+    filters: [{ name: "PDF Document", extensions: ["pdf"] }]
+  };
+  const { canceled, filePath } = parent ? await import_electron.dialog.showSaveDialog(parent, dialogOptions) : await import_electron.dialog.showSaveDialog(dialogOptions);
+  if (canceled || !filePath) {
+    return { success: false, cancelled: true };
+  }
+  const pdfData = await win.webContents.printToPDF({
+    printBackground: true,
+    pageSize: options.pageSize,
+    margins: options.noMargins ? { top: 0, bottom: 0, left: 0, right: 0 } : void 0
+  });
+  await import_fs.default.promises.writeFile(filePath, pdfData);
+  return { success: true, mode: "pdf", filePath };
+}
+async function trySilentPrint(win, deviceName, options) {
+  return new Promise((resolve) => {
+    win.webContents.print(
+      {
+        silent: true,
+        printBackground: true,
+        deviceName,
+        ...options.pageSize ? { pageSize: options.pageSize } : {},
+        ...options.noMargins ? { margins: { marginType: "none" } } : {}
+      },
+      (success, failureReason) => {
+        if (success) {
+          resolve({ success: true });
+        } else {
+          resolve({ success: false, error: failureReason || "Print failed" });
+        }
+      }
+    );
+  });
+}
+async function printOrSavePdf(htmlContent, options) {
+  const win = new import_electron.BrowserWindow({
+    show: false,
+    webPreferences: {
+      nodeIntegration: false,
+      contextIsolation: true
+    }
+  });
+  let tempFile = null;
+  try {
+    tempFile = await loadHtmlIntoWindow(win, htmlContent);
+    let physicalDefaultPrinter = null;
+    try {
+      const printers = await win.webContents.getPrintersAsync();
+      const defaultPrinter = printers.find((p) => p.isDefault);
+      if (defaultPrinter && !VIRTUAL_PRINTER_PATTERN.test(defaultPrinter.name)) {
+        physicalDefaultPrinter = defaultPrinter.name;
+      }
+    } catch (printerErr) {
+      console.warn("Could not enumerate printers:", printerErr);
+    }
+    if (physicalDefaultPrinter) {
+      const printResult = await trySilentPrint(win, physicalDefaultPrinter, {
+        pageSize: options.pageSize,
+        noMargins: options.noMargins
+      });
+      if (printResult.success) {
+        return { success: true, mode: "printed" };
+      }
+      console.warn(
+        `Silent print to "${physicalDefaultPrinter}" failed (${printResult.error}). Falling back to Save PDF dialog.`
+      );
+    }
+    return await saveWindowAsPdf(win, htmlContent, {
+      defaultPrefix: options.defaultPrefix,
+      pageSize: options.pageSize ?? "A4",
+      noMargins: options.noMargins
+    });
+  } catch (error) {
+    console.error("printOrSavePdf error:", error);
+    return {
+      success: false,
+      error: error instanceof Error ? error.message : "Print failed"
+    };
+  } finally {
+    if (!win.isDestroyed()) {
+      win.destroy();
+    }
+    if (tempFile) {
+      import_fs.default.promises.unlink(tempFile).catch(() => {
+      });
+    }
+  }
+}
 
 // electron/printers/thermal-printer.ts
-var import_electron = require("electron");
 var ThermalPrinter = class {
   constructor() {
   }
   async printReceipt(htmlContent) {
-    return new Promise((resolve) => {
-      let win = new import_electron.BrowserWindow({
-        show: false,
-        webPreferences: {
-          nodeIntegration: false,
-          contextIsolation: true
-        }
-      });
-      win.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(htmlContent)}`);
-      win.webContents.on("did-finish-load", () => {
-        win.webContents.print({
-          silent: true,
-          printBackground: true
-          // margins: { marginType: 'none' }, // Allow OS to handle default 80mm margins mostly
-        }, (success, failureReason) => {
-          if (!success) {
-            console.error("Print failed:", failureReason);
-            resolve({ success: false, error: failureReason });
-          } else {
-            resolve({ success: true });
-          }
-          win.close();
-        });
-      });
+    return printOrSavePdf(htmlContent, {
+      defaultPrefix: "Receipt",
+      noMargins: false
     });
   }
   async testPrint() {
@@ -557,36 +687,14 @@ var ThermalPrinter = class {
 };
 
 // electron/printers/a4-printer.ts
-var import_electron2 = require("electron");
 var A4Printer = class {
   constructor() {
   }
   async printInvoice(htmlContent) {
-    return new Promise((resolve) => {
-      let win = new import_electron2.BrowserWindow({
-        show: false,
-        webPreferences: {
-          nodeIntegration: false,
-          contextIsolation: true
-        }
-      });
-      win.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(htmlContent)}`);
-      win.webContents.on("did-finish-load", () => {
-        win.webContents.print({
-          silent: true,
-          printBackground: true,
-          pageSize: "A4",
-          margins: { marginType: "none" }
-        }, (success, failureReason) => {
-          if (!success) {
-            console.error("A4 Print failed:", failureReason);
-            resolve({ success: false, error: failureReason });
-          } else {
-            resolve({ success: true });
-          }
-          win.close();
-        });
-      });
+    return printOrSavePdf(htmlContent, {
+      defaultPrefix: "Invoice",
+      pageSize: "A4",
+      noMargins: true
     });
   }
 };
@@ -594,7 +702,7 @@ var A4Printer = class {
 // electron/ipc/printer.ipc.ts
 function setupPrinterIpc() {
   const thermalPrinter = new ThermalPrinter();
-  import_electron3.ipcMain.handle("print:thermal", async (event, payload) => {
+  import_electron2.ipcMain.handle("print:thermal", async (event, payload) => {
     try {
       const result = await thermalPrinter.printReceipt(payload.html);
       return result;
@@ -604,7 +712,7 @@ function setupPrinterIpc() {
     }
   });
   const a4Printer = new A4Printer();
-  import_electron3.ipcMain.handle("print:a4", async (event, payload) => {
+  import_electron2.ipcMain.handle("print:a4", async (event, payload) => {
     try {
       const result = await a4Printer.printInvoice(payload.html);
       return result;
@@ -613,7 +721,7 @@ function setupPrinterIpc() {
       return { success: false, error: error.message };
     }
   });
-  import_electron3.ipcMain.handle("print:test", async () => {
+  import_electron2.ipcMain.handle("print:test", async () => {
     try {
       const result = await thermalPrinter.testPrint();
       return result;
@@ -625,27 +733,27 @@ function setupPrinterIpc() {
 }
 
 // electron/ipc/backup.ipc.ts
-var import_electron6 = require("electron");
+var import_electron5 = require("electron");
 
 // electron/backup/backup-manager.ts
-var import_fs = __toESM(require("fs"));
-var import_path = __toESM(require("path"));
-var import_os = __toESM(require("os"));
-var import_electron4 = require("electron");
+var import_fs2 = __toESM(require("fs"));
+var import_path2 = __toESM(require("path"));
+var import_os2 = __toESM(require("os"));
+var import_electron3 = require("electron");
 var AdmZip = require("adm-zip");
 var BackupManager = class {
   constructor() {
-    this.dbPath = import_path.default.join(
-      import_electron4.app.getPath("userData"),
+    this.dbPath = import_path2.default.join(
+      import_electron3.app.getPath("userData"),
       "shop.db"
     );
-    this.backupDir = import_path.default.join(
-      import_os.default.homedir(),
+    this.backupDir = import_path2.default.join(
+      import_os2.default.homedir(),
       "Desktop",
       "OfflinePOS_Backups"
     );
-    if (!import_fs.default.existsSync(this.backupDir)) {
-      import_fs.default.mkdirSync(this.backupDir, {
+    if (!import_fs2.default.existsSync(this.backupDir)) {
+      import_fs2.default.mkdirSync(this.backupDir, {
         recursive: true
       });
     }
@@ -660,7 +768,7 @@ var BackupManager = class {
   }
   async createBackup() {
     try {
-      if (!import_fs.default.existsSync(this.dbPath)) {
+      if (!import_fs2.default.existsSync(this.dbPath)) {
         console.error(
           "Database not found:",
           this.dbPath
@@ -672,7 +780,7 @@ var BackupManager = class {
       }
       const dateStr = (/* @__PURE__ */ new Date()).toISOString().replace(/[:T]/g, "-").split(".")[0];
       const backupFileName = `pos_backup_${dateStr}.zip`;
-      const backupFilePath = import_path.default.join(
+      const backupFilePath = import_path2.default.join(
         this.backupDir,
         backupFileName
       );
@@ -704,22 +812,22 @@ var BackupManager = class {
   }
   async listBackups() {
     try {
-      if (!import_fs.default.existsSync(
+      if (!import_fs2.default.existsSync(
         this.backupDir
       )) {
         return [];
       }
-      const files = import_fs.default.readdirSync(
+      const files = import_fs2.default.readdirSync(
         this.backupDir
       );
       return files.filter(
         (file) => file.endsWith(".zip")
       ).map((file) => {
-        const fullPath = import_path.default.join(
+        const fullPath = import_path2.default.join(
           this.backupDir,
           file
         );
-        const stats = import_fs.default.statSync(fullPath);
+        const stats = import_fs2.default.statSync(fullPath);
         return {
           name: file,
           path: fullPath,
@@ -740,15 +848,15 @@ var BackupManager = class {
 };
 
 // electron/backup/restore-manager.ts
-var import_fs2 = __toESM(require("fs"));
-var import_path2 = __toESM(require("path"));
-var import_os2 = __toESM(require("os"));
-var import_electron5 = require("electron");
+var import_fs3 = __toESM(require("fs"));
+var import_path3 = __toESM(require("path"));
+var import_os3 = __toESM(require("os"));
+var import_electron4 = require("electron");
 var AdmZip2 = require("adm-zip");
 var RestoreManager = class {
   constructor() {
-    this.dbPath = import_path2.default.join(
-      import_electron5.app.getPath("userData"),
+    this.dbPath = import_path3.default.join(
+      import_electron4.app.getPath("userData"),
       "shop.db"
     );
     console.log(
@@ -758,17 +866,17 @@ var RestoreManager = class {
   }
   async restoreBackup(zipPath) {
     try {
-      if (!import_fs2.default.existsSync(zipPath)) {
+      if (!import_fs3.default.existsSync(zipPath)) {
         return {
           success: false,
           error: "Backup file not found."
         };
       }
-      const tempDir = import_path2.default.join(
-        import_os2.default.tmpdir(),
+      const tempDir = import_path3.default.join(
+        import_os3.default.tmpdir(),
         `pos_restore_${Date.now()}`
       );
-      import_fs2.default.mkdirSync(tempDir, {
+      import_fs3.default.mkdirSync(tempDir, {
         recursive: true
       });
       const zip = new AdmZip2(
@@ -778,14 +886,14 @@ var RestoreManager = class {
         tempDir,
         true
       );
-      const extractedDbPath = import_path2.default.join(
+      const extractedDbPath = import_path3.default.join(
         tempDir,
         "shop.db"
       );
-      if (!import_fs2.default.existsSync(
+      if (!import_fs3.default.existsSync(
         extractedDbPath
       )) {
-        import_fs2.default.rmSync(tempDir, {
+        import_fs3.default.rmSync(tempDir, {
           recursive: true,
           force: true
         });
@@ -794,18 +902,18 @@ var RestoreManager = class {
           error: "Invalid backup file."
         };
       }
-      if (import_fs2.default.existsSync(this.dbPath)) {
+      if (import_fs3.default.existsSync(this.dbPath)) {
         const backupOldDb = this.dbPath + ".bak";
-        import_fs2.default.copyFileSync(
+        import_fs3.default.copyFileSync(
           this.dbPath,
           backupOldDb
         );
       }
-      import_fs2.default.copyFileSync(
+      import_fs3.default.copyFileSync(
         extractedDbPath,
         this.dbPath
       );
-      import_fs2.default.rmSync(tempDir, {
+      import_fs3.default.rmSync(tempDir, {
         recursive: true,
         force: true
       });
@@ -830,10 +938,10 @@ var RestoreManager = class {
 
 // electron/ipc/backup.ipc.ts
 function setupBackupIpc() {
-  const userDataPath = import_electron6.app.getPath("userData");
+  const userDataPath = import_electron5.app.getPath("userData");
   const backupManager = new BackupManager();
   const restoreManager = new RestoreManager();
-  import_electron6.ipcMain.handle("backup:create", async () => {
+  import_electron5.ipcMain.handle("backup:create", async () => {
     try {
       const result = await backupManager.createBackup();
       return result;
@@ -842,7 +950,7 @@ function setupBackupIpc() {
       return { success: false, error: error.message };
     }
   });
-  import_electron6.ipcMain.handle("backup:list", async () => {
+  import_electron5.ipcMain.handle("backup:list", async () => {
     try {
       return await backupManager.listBackups();
     } catch (error) {
@@ -850,11 +958,11 @@ function setupBackupIpc() {
       return [];
     }
   });
-  import_electron6.ipcMain.handle("backup:restore", async (event, filePath) => {
+  import_electron5.ipcMain.handle("backup:restore", async (event, filePath) => {
     try {
       let pathToRestore = filePath;
       if (!pathToRestore) {
-        const { canceled, filePaths } = await import_electron6.dialog.showOpenDialog({
+        const { canceled, filePaths } = await import_electron5.dialog.showOpenDialog({
           properties: ["openFile"],
           filters: [{ name: "ZIP Archives", extensions: ["zip"] }]
         });
@@ -873,13 +981,13 @@ function setupBackupIpc() {
 }
 
 // electron/main.ts
-var isDev = !import_electron8.app.isPackaged;
+var isDev = !import_electron7.app.isPackaged;
 var mainWindow = null;
 var nextServer = null;
 var NEXT_PORT = 3e3;
-import_electron8.app.disableHardwareAcceleration();
-import_electron8.app.commandLine.appendSwitch("disable-gpu");
-import_electron8.app.commandLine.appendSwitch(
+import_electron7.app.disableHardwareAcceleration();
+import_electron7.app.commandLine.appendSwitch("disable-gpu");
+import_electron7.app.commandLine.appendSwitch(
   "js-flags",
   "--max-old-space-size=4096"
 );
@@ -911,11 +1019,11 @@ async function startNextServer() {
   if (isDev) {
     return;
   }
-  const serverDir = import_path5.default.join(
+  const serverDir = import_path6.default.join(
     process.resourcesPath,
     "next-app"
   );
-  const serverPath = import_path5.default.join(
+  const serverPath = import_path6.default.join(
     serverDir,
     "server.js"
   );
@@ -927,7 +1035,7 @@ async function startNextServer() {
     "Next.js server path:",
     serverPath
   );
-  if (!import_fs5.default.existsSync(serverPath)) {
+  if (!import_fs6.default.existsSync(serverPath)) {
     throw new Error(
       `Next.js standalone server not found:
 ${serverPath}`
@@ -988,7 +1096,7 @@ ${serverPath}`
   );
 }
 function createWindow() {
-  mainWindow = new import_electron8.BrowserWindow({
+  mainWindow = new import_electron7.BrowserWindow({
     width: 1400,
     height: 900,
     minWidth: 1200,
@@ -996,7 +1104,7 @@ function createWindow() {
     autoHideMenuBar: true,
     backgroundColor: "#ffffff",
     webPreferences: {
-      preload: import_path5.default.join(
+      preload: import_path6.default.join(
         __dirname,
         "preload.js"
       ),
@@ -1040,13 +1148,13 @@ function createWindow() {
     mainWindow = null;
   });
 }
-import_electron8.app.whenReady().then(async () => {
+import_electron7.app.whenReady().then(async () => {
   setupPrinterIpc();
   setupBackupIpc();
-  import_electron8.ipcMain.handle(
+  import_electron7.ipcMain.handle(
     "get-app-path",
     () => {
-      return import_electron8.app.getAppPath();
+      return import_electron7.app.getAppPath();
     }
   );
   process.env.AK_ENV = isDev ? "development" : "production";
@@ -1056,8 +1164,8 @@ import_electron8.app.whenReady().then(async () => {
   await initializeDatabase2();
   await startNextServer();
   createWindow();
-  import_electron8.app.on("activate", () => {
-    if (import_electron8.BrowserWindow.getAllWindows().length === 0) {
+  import_electron7.app.on("activate", () => {
+    if (import_electron7.BrowserWindow.getAllWindows().length === 0) {
       createWindow();
     }
   });
@@ -1067,7 +1175,7 @@ import_electron8.app.whenReady().then(async () => {
     err
   );
 });
-import_electron8.app.on("before-quit", () => {
+import_electron7.app.on("before-quit", () => {
   if (nextServer && !nextServer.killed) {
     console.log(
       "Stopping Next.js server..."
@@ -1076,9 +1184,9 @@ import_electron8.app.on("before-quit", () => {
     nextServer = null;
   }
 });
-import_electron8.app.on("window-all-closed", () => {
+import_electron7.app.on("window-all-closed", () => {
   if (process.platform !== "darwin") {
-    import_electron8.app.quit();
+    import_electron7.app.quit();
   }
 });
 //# sourceMappingURL=main.js.map

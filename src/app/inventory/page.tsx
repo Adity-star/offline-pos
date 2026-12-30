@@ -32,6 +32,7 @@ export default function InventoryPage() {
   const [search, setSearch] = useState('')
   const debouncedSearch = useDebounce(search, 500)
   const [page, setPage] = useState(1)
+  const [showLowStockOnly, setShowLowStockOnly] = useState(false)
   
   // Logs State
   const [logs, setLogs] = useState<any[]>([])
@@ -55,20 +56,29 @@ export default function InventoryPage() {
   const fetchProducts = async () => {
     try {
       setProductsLoading(true)
-      const res = await fetch(`/api/products?page=${page}&limit=20&search=${debouncedSearch}`)
+      const params = new URLSearchParams({
+        page: String(page),
+        limit: '20',
+        ...(debouncedSearch && { search: debouncedSearch }),
+        ...(showLowStockOnly && { lowStock: 'true' }),
+      })
+      const [res, lowRes] = await Promise.all([
+        fetch(`/api/products?${params}`),
+        fetch('/api/products?lowStock=true&limit=1'),
+      ])
       const data = await res.json()
-      setProducts(data.products || [])
+      const lowData = await lowRes.json()
+      const fetchedProducts = data.products || []
+      setProducts(fetchedProducts)
       setProductsTotal(data.total || 0)
-      
-      // Calculate statistics
-      const lowStock = (data.products || []).filter((p: any) => p.currentStock <= p.minStockAlert).length
-      const totalValue = (data.products || []).reduce((sum: number, p: any) => 
+
+      const totalValue = fetchedProducts.reduce((sum: number, p: any) =>
         sum + (Number(p.currentStock) * Number(p.costPrice)), 0)
-      
+
       setStats(prev => ({
         ...prev,
-        totalProducts: data.total || 0,
-        lowStockCount: lowStock,
+        totalProducts: showLowStockOnly ? prev.totalProducts : (data.total || 0),
+        lowStockCount: lowData.total || 0,
         totalStockValue: totalValue
       }))
     } catch (error) {
@@ -99,7 +109,7 @@ export default function InventoryPage() {
     } else if (activeTab === 'logs') {
       fetchLogs()
     }
-  }, [activeTab, page, debouncedSearch, logsPage])
+  }, [activeTab, page, debouncedSearch, showLowStockOnly, logsPage])
 
   const handleAdjustClick = (product: any) => {
     setSelectedProduct({
@@ -120,7 +130,7 @@ export default function InventoryPage() {
       />
 
       {/* Low Stock Alert Banner */}
-      {lowStockProducts.length > 0 && (
+      {stats.lowStockCount > 0 && (
         <Card className="border-destructive bg-destructive/10">
           <CardContent className="p-4">
             <div className="flex items-center justify-between">
@@ -129,19 +139,21 @@ export default function InventoryPage() {
                 <div>
                   <p className="font-semibold text-destructive">Low Stock Alert!</p>
                   <p className="text-sm text-destructive/80">
-                    {lowStockProducts.length} product(s) are running low on stock (≤ {lowStockProducts[0]?.minStockAlert || 5} units)
+                    {stats.lowStockCount} product(s) are running low on stock
                   </p>
                 </div>
               </div>
-              <Button 
-                variant="destructive" 
+              <Button
+                variant={showLowStockOnly ? 'outline' : 'destructive'}
                 size="sm"
                 onClick={() => {
+                  setActiveTab('overview')
                   setSearch('')
                   setPage(1)
+                  setShowLowStockOnly((prev) => !prev)
                 }}
               >
-                View All Low Stock
+                {showLowStockOnly ? 'Show All Products' : 'View All Low Stock'}
               </Button>
             </div>
           </CardContent>
@@ -219,17 +231,31 @@ export default function InventoryPage() {
 
         <TabsContent value="overview" className="flex-1 flex flex-col gap-4 mt-0 border-none p-0 outline-none">
           <div className="flex justify-between items-center gap-4">
-            <div className="relative max-w-md flex-1">
-              <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
-              <Input
-                placeholder="Search products by Name or SKU..."
-                className="pl-9 bg-card"
-                value={search}
-                onChange={(e) => {
-                  setSearch(e.target.value)
-                  setPage(1)
-                }}
-              />
+            <div className="flex items-center gap-2 flex-1">
+              <div className="relative max-w-md flex-1">
+                <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+                <Input
+                  placeholder="Search products by Name or SKU..."
+                  className="pl-9 bg-card"
+                  value={search}
+                  onChange={(e) => {
+                    setSearch(e.target.value)
+                    setPage(1)
+                  }}
+                />
+              </div>
+              {showLowStockOnly && (
+                <Button
+                  variant="destructive"
+                  size="sm"
+                  onClick={() => {
+                    setShowLowStockOnly(false)
+                    setPage(1)
+                  }}
+                >
+                  Low Stock Only ×
+                </Button>
+              )}
             </div>
             <Button onClick={() => setIsBulkEntryOpen(true)} className="gap-2">
               <Plus className="h-4 w-4" />

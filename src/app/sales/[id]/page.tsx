@@ -108,10 +108,6 @@ export default function SaleDetailPage() {
       toast.error(`Amount cannot exceed due amount of ₹${dueAmount.toFixed(2)}`)
       return
     }
-    if (!sale.customerId) {
-      toast.error('Cannot record payment for a walk-in customer sale without a customer ID')
-      return
-    }
 
     try {
       setIsRecordingPayment(true)
@@ -120,7 +116,7 @@ export default function SaleDetailPage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           saleId: sale.id,
-          customerId: sale.customerId,
+          customerId: sale.customerId || null,
           amount,
           paymentMode: payMode,
           notes: payNotes || undefined,
@@ -165,7 +161,7 @@ export default function SaleDetailPage() {
       ? Clock
       : AlertCircle
 
-  const canRecordPayment = sale.paymentStatus !== 'PAID' && sale.customerId && dueAmount > 0
+  const canRecordPayment = sale.paymentStatus !== 'PAID' && dueAmount > 0
 
   const modeKey = String(sale.paymentMode || 'CASH').toUpperCase()
   const paymentModeMeta =

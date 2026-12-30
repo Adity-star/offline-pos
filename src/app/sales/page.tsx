@@ -88,10 +88,6 @@ export default function SalesPage() {
       toast.error('No pending amount for this sale')
       return
     }
-    if (!sale.customerId) {
-      toast.error('Cannot record payment for a walk-in customer sale')
-      return
-    }
     setSelectedSale(sale)
     setPayAmount(dueAmount.toFixed(2))
     setIsPaymentOpen(true)
@@ -117,7 +113,7 @@ export default function SalesPage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           saleId: selectedSale.id,
-          customerId: selectedSale.customerId,
+          customerId: selectedSale.customerId || null,
           amount,
           paymentMode: payMode,
           notes: payNotes || undefined,
@@ -349,7 +345,7 @@ export default function SalesPage() {
                     </TableCell>
                     <TableCell className="text-right pr-6">
                       <div className="flex justify-end gap-1">
-                        {dueAmount > 0 && sale.customerId && (
+                        {dueAmount > 0 && (
                           <Button
                             variant="ghost"
                             size="sm"

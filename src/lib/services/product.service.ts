@@ -4,6 +4,7 @@ import { Prisma } from '@prisma/client'
 export interface ProductFilters {
   search?: string
   categoryId?: string
+  lowStock?: boolean
   page?: number
   limit?: number
   sortBy?: string
@@ -15,6 +16,7 @@ export const productService = {
     const {
       search,
       categoryId,
+      lowStock = false,
       page = 1,
       limit = 20,
       sortBy = 'createdAt',
@@ -28,9 +30,35 @@ export const productService = {
           { name: { contains: search } },
           { sku: { contains: search } },
           { barcode: { contains: search } },
+          { category: { name: { contains: search } } },
         ],
       }),
       ...(categoryId && { categoryId }),
+    }
+
+    if (lowStock) {
+      const allMatching = await prisma.product.findMany({
+        where,
+        include: { category: true },
+        orderBy: { currentStock: 'asc' },
+      })
+      const lowStockOnly = allMatching.filter(
+        (product) => product.currentStock <= product.minStockAlert
+      )
+      const total = lowStockOnly.length
+      const paginated = lowStockOnly.slice((page - 1) * limit, page * limit)
+
+      return {
+        products: paginated.map((product) => ({
+          ...product,
+          costPrice: Number(product.costPrice),
+          sellingPrice: Number(product.sellingPrice),
+        })),
+        total,
+        page,
+        limit,
+        totalPages: Math.ceil(total / limit),
+      }
     }
 
     const [products, total] = await Promise.all([

@@ -9,6 +9,7 @@ export async function GET(request: NextRequest) {
     const result = await productService.list({
       search: params.get('search') || params.get('q') || undefined,
       categoryId: params.get('categoryId') || undefined,
+      lowStock: params.get('lowStock') === 'true',
       page: Number(params.get('page')) || 1,
       limit: Number(params.get('limit')) || 20,
       sortBy: params.get('sortBy') || 'createdAt',

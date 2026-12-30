@@ -1069,6 +1069,9 @@ export async function printInvoiceHtml(
 
 
     if (!result.success) {
+      if (result.cancelled) {
+        return
+      }
 
       throw new Error(
         result.error ??

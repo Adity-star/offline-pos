@@ -1,39 +1,16 @@
-import { BrowserWindow } from 'electron'
+import { printOrSavePdf, PrintResult } from './print-helper'
 
 export class ThermalPrinter {
-  constructor() { }
+  constructor() {}
 
-  async printReceipt(htmlContent: string): Promise<{ success: boolean; error?: string }> {
-    return new Promise((resolve) => {
-      let win = new BrowserWindow({
-        show: false,
-        webPreferences: {
-          nodeIntegration: false,
-          contextIsolation: true
-        }
-      })
-
-      win.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(htmlContent)}`)
-
-      win.webContents.on('did-finish-load', () => {
-        win.webContents.print({
-          silent: true,
-          printBackground: true,
-          // margins: { marginType: 'none' }, // Allow OS to handle default 80mm margins mostly
-        }, (success, failureReason) => {
-          if (!success) {
-            console.error('Print failed:', failureReason)
-            resolve({ success: false, error: failureReason })
-          } else {
-            resolve({ success: true })
-          }
-          win.close()
-        })
-      })
+  async printReceipt(htmlContent: string): Promise<PrintResult> {
+    return printOrSavePdf(htmlContent, {
+      defaultPrefix: 'Receipt',
+      noMargins: false,
     })
   }
 
-  async testPrint(): Promise<{ success: boolean; error?: string }> {
+  async testPrint(): Promise<PrintResult> {
     const testHtml = `
       <html>
         <body style="font-family: sans-serif; text-align: center;">
