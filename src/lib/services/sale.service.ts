@@ -519,7 +519,7 @@ export const saleService = {
           : {}),
       }
 
-    const [sales, total] =
+    const [sales, total, aggregate, groupedByMode] =
       await Promise.all([
         prisma.sale.findMany({
           where,
@@ -549,7 +549,41 @@ export const saleService = {
         prisma.sale.count({
           where,
         }),
+
+        prisma.sale.aggregate({
+          where,
+          _sum: {
+            grandTotal: true,
+            paidAmount: true,
+            dueAmount: true,
+          },
+        }),
+
+        prisma.sale.groupBy({
+          by: ['paymentMode'],
+          where,
+          _count: {
+            _all: true,
+          },
+          _sum: {
+            grandTotal: true,
+          },
+        }),
       ])
+
+    const byPaymentMode: Record<string, { count: number; amount: number }> = {
+      CASH: { count: 0, amount: 0 },
+      UPI: { count: 0, amount: 0 },
+      CARD: { count: 0, amount: 0 },
+      CREDIT: { count: 0, amount: 0 },
+    }
+    for (const row of groupedByMode) {
+      const key = String(row.paymentMode || 'CASH').toUpperCase()
+      byPaymentMode[key] = {
+        count: row._count._all,
+        amount: Number(row._sum.grandTotal ?? 0),
+      }
+    }
 
     // Transform sales to include customerName for easier frontend access
     const transformedSales = sales.map(sale => ({
@@ -569,6 +603,14 @@ export const saleService = {
       totalPages: Math.ceil(
         total / limit
       ),
+
+      summary: {
+        totalSales: total,
+        totalAmount: Number(aggregate._sum.grandTotal ?? 0),
+        totalPaid: Number(aggregate._sum.paidAmount ?? 0),
+        totalDue: Number(aggregate._sum.dueAmount ?? 0),
+        byPaymentMode,
+      },
     }
   },
 

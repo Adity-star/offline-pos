@@ -5,7 +5,7 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { useForm } from 'react-hook-form'
 import * as z from 'zod'
 import { toast } from 'sonner'
-import { Store, Server, ShieldCheck, Printer, Cog } from 'lucide-react'
+import { Store, Server, ShieldCheck, Printer, Cog, KeyRound, Eye, EyeOff } from 'lucide-react'
 
 import { useSettingsStore } from '@/store/settings.store'
 import { PageHeader } from '@/components/shared/page-header'
@@ -43,6 +43,52 @@ export default function SettingsPage() {
   const { settings, loadSettings, updateSettings } = useSettingsStore()
   const [systemStatus, setSystemStatus] = useState<any>(null)
   const [isSaving, setIsSaving] = useState(false)
+
+  // Change password state
+  const [currentPassword, setCurrentPassword] = useState('')
+  const [newPassword, setNewPassword] = useState('')
+  const [confirmPassword, setConfirmPassword] = useState('')
+  const [showPasswords, setShowPasswords] = useState(false)
+  const [isChangingPassword, setIsChangingPassword] = useState(false)
+
+  const handleChangePassword = async (e: React.FormEvent) => {
+    e.preventDefault()
+
+    if (!currentPassword || !newPassword || !confirmPassword) {
+      toast.error('Please fill in all password fields')
+      return
+    }
+    if (newPassword.length < 4) {
+      toast.error('New password must be at least 4 characters')
+      return
+    }
+    if (newPassword !== confirmPassword) {
+      toast.error('New password and confirm password do not match')
+      return
+    }
+
+    try {
+      setIsChangingPassword(true)
+      const res = await fetch('/api/auth/change-password', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ currentPassword, newPassword, confirmPassword }),
+      })
+      const data = await res.json()
+      if (!res.ok) {
+        toast.error(data.error || 'Failed to change password')
+        return
+      }
+      toast.success('Password updated successfully')
+      setCurrentPassword('')
+      setNewPassword('')
+      setConfirmPassword('')
+    } catch {
+      toast.error('Failed to change password')
+    } finally {
+      setIsChangingPassword(false)
+    }
+  }
 
   const form = useForm<SettingsFormValues>({
     resolver: zodResolver(settingsSchema),
@@ -288,6 +334,69 @@ export default function SettingsPage() {
                  <span>App Version</span>
                  <span>v1.0.0 (Local Build)</span>
               </div>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center justify-between text-lg">
+                <span className="flex items-center">
+                  <KeyRound className="mr-2 h-5 w-5 text-primary" /> Change Password
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setShowPasswords((prev) => !prev)}
+                  className="text-muted-foreground hover:text-foreground p-1 rounded"
+                  aria-label={showPasswords ? 'Hide passwords' : 'Show passwords'}
+                >
+                  {showPasswords ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                </button>
+              </CardTitle>
+              <CardDescription>
+                Update the login password for your POS account.
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <form onSubmit={handleChangePassword} className="space-y-3">
+                <div className="space-y-1.5">
+                  <label className="text-sm font-medium">Current Password</label>
+                  <Input
+                    type={showPasswords ? 'text' : 'password'}
+                    value={currentPassword}
+                    onChange={(e) => setCurrentPassword(e.target.value)}
+                    placeholder="Enter current password"
+                    autoComplete="current-password"
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <label className="text-sm font-medium">New Password</label>
+                  <Input
+                    type={showPasswords ? 'text' : 'password'}
+                    value={newPassword}
+                    onChange={(e) => setNewPassword(e.target.value)}
+                    placeholder="Min. 4 characters"
+                    autoComplete="new-password"
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <label className="text-sm font-medium">Confirm New Password</label>
+                  <Input
+                    type={showPasswords ? 'text' : 'password'}
+                    value={confirmPassword}
+                    onChange={(e) => setConfirmPassword(e.target.value)}
+                    placeholder="Re-enter new password"
+                    autoComplete="new-password"
+                  />
+                </div>
+                <Button
+                  type="submit"
+                  variant="outline"
+                  className="w-full mt-2"
+                  disabled={isChangingPassword}
+                >
+                  {isChangingPassword ? 'Updating...' : 'Update Password'}
+                </Button>
+              </form>
             </CardContent>
           </Card>
         </div>

@@ -28,14 +28,19 @@ const navItems = [
   { href: '/settings', icon: Settings, label: 'Settings' },
 ]
 
-export function Sidebar() {
+interface SidebarProps {
+  onLogout?: () => void
+  username?: string
+}
+
+export function Sidebar({ onLogout, username }: SidebarProps) {
   const pathname = usePathname()
 
   return (
     <aside className="flex h-screen w-[68px] flex-col items-center border-r border-sidebar-border bg-sidebar py-4">
       {/* Store Logo / Initials */}
       <div className="mb-6 flex h-10 w-10 items-center justify-center rounded-lg bg-primary text-sm font-bold text-primary-foreground">
-        JHA
+        SM
       </div>
 
       {/* Navigation */}
@@ -70,8 +75,11 @@ export function Sidebar() {
 
       {/* Bottom: Logout */}
       <button
-        title="Logout"
-        className="flex h-11 w-11 items-center justify-center rounded-xl text-sidebar-foreground transition-colors hover:bg-destructive/10 hover:text-destructive"
+        type="button"
+        onClick={onLogout}
+        title={username ? `Logout (${username})` : 'Logout'}
+        aria-label="Logout"
+        className="flex h-11 w-11 items-center justify-center rounded-xl text-sidebar-foreground transition-colors hover:bg-destructive/10 hover:text-destructive cursor-pointer"
       >
         <LogOut className="h-5 w-5" />
       </button>

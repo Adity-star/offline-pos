@@ -30,6 +30,10 @@ var __toESM = (mod, isNodeMode, target) => (target = mod != null ? __create(__ge
 ));
 
 // src/lib/prisma.ts
+var prisma_exports = {};
+__export(prisma_exports, {
+  prisma: () => prisma
+});
 function getDatabasePath() {
   if (!isProduction) {
     const databaseDir = import_path4.default.join(
@@ -121,7 +125,7 @@ function getDatabasePath2() {
   );
 }
 function getTemplateDatabasePath() {
-  if (import_electron6.app.isPackaged) {
+  if (import_electron5.app.isPackaged) {
     return import_path5.default.join(
       process.resourcesPath,
       "database",
@@ -428,7 +432,14 @@ async function initializeDatabase() {
     "Start database initialization..."
   );
   ensureDatabaseExists();
+  await prisma.$executeRawUnsafe(`PRAGMA journal_mode = WAL;`);
+  await prisma.$executeRawUnsafe(`PRAGMA synchronous = NORMAL;`);
+  await prisma.$executeRawUnsafe(`PRAGMA busy_timeout = 5000;`);
+  await prisma.$executeRawUnsafe(`PRAGMA foreign_keys = ON;`);
   await runMigrations();
+  await prisma.$executeRawUnsafe(`CREATE INDEX IF NOT EXISTS "Sale_paymentMode_idx" ON "Sale"("paymentMode")`);
+  await prisma.$executeRawUnsafe(`CREATE INDEX IF NOT EXISTS "Sale_isDeleted_createdAt_idx" ON "Sale"("isDeleted", "createdAt")`);
+  await prisma.$executeRawUnsafe(`CREATE INDEX IF NOT EXISTS "Product_isActive_currentStock_idx" ON "Product"("isActive", "currentStock")`);
   const existingSettings = await prisma.setting.count();
   if (existingSettings === 0) {
     await prisma.setting.create({
@@ -468,6 +479,23 @@ async function initializeDatabase() {
   console.log(
     "Ensured default offline system user"
   );
+  const loginPasswordHash = await import_bcryptjs.default.hash("5080", 10);
+  await prisma.user.upsert({
+    where: {
+      username: "sagar1"
+    },
+    update: {},
+    create: {
+      username: "sagar1",
+      password: loginPasswordHash,
+      fullName: "Sagar",
+      role: "ADMIN",
+      isActive: true
+    }
+  });
+  console.log(
+    "Ensured default login user (sagar1)"
+  );
   const categories = [
     "Cables",
     "Buds",
@@ -495,12 +523,13 @@ async function initializeDatabase() {
     "Database initialization finished."
   );
 }
-var import_client2, import_electron6, import_fs5, import_path5;
+var import_client2, import_bcryptjs, import_electron5, import_fs5, import_path5;
 var init_init_db = __esm({
   "src/lib/init-db.ts"() {
     "use strict";
     import_client2 = require("@prisma/client");
-    import_electron6 = require("electron");
+    import_bcryptjs = __toESM(require("bcryptjs"));
+    import_electron5 = require("electron");
     import_fs5 = __toESM(require("fs"));
     import_path5 = __toESM(require("path"));
     init_prisma();
@@ -508,7 +537,7 @@ var init_init_db = __esm({
 });
 
 // electron/main.ts
-var import_electron7 = require("electron");
+var import_electron6 = require("electron");
 var import_path6 = __toESM(require("path"));
 var import_child_process = require("child_process");
 var import_fs6 = __toESM(require("fs"));
@@ -733,7 +762,7 @@ function setupPrinterIpc() {
 }
 
 // electron/ipc/backup.ipc.ts
-var import_electron5 = require("electron");
+var import_electron4 = require("electron");
 
 // electron/backup/backup-manager.ts
 var import_fs2 = __toESM(require("fs"));
@@ -741,12 +770,18 @@ var import_path2 = __toESM(require("path"));
 var import_os2 = __toESM(require("os"));
 var import_electron3 = require("electron");
 var AdmZip = require("adm-zip");
+var MAX_AUTO_BACKUPS = 30;
+function resolveActiveDatabasePath() {
+  const isProduction2 = import_electron3.app.isPackaged || process.env.AK_ENV === "production" || process.env.NODE_ENV === "production";
+  if (!isProduction2) {
+    return import_path2.default.join(process.cwd(), "database", "shop.db");
+  }
+  const appData = process.env.APPDATA || import_path2.default.join(process.env.USERPROFILE || process.cwd(), "AppData", "Roaming");
+  return import_path2.default.join(appData, "ak-software", "shop.db");
+}
 var BackupManager = class {
   constructor() {
-    this.dbPath = import_path2.default.join(
-      import_electron3.app.getPath("userData"),
-      "shop.db"
-    );
+    this.dbPath = resolveActiveDatabasePath();
     this.backupDir = import_path2.default.join(
       import_os2.default.homedir(),
       "Desktop",
@@ -757,22 +792,44 @@ var BackupManager = class {
         recursive: true
       });
     }
-    console.log(
-      "Database path:",
-      this.dbPath
-    );
-    console.log(
-      "Backup directory:",
-      this.backupDir
-    );
+    console.log("Database path:", this.dbPath);
+    console.log("Backup directory:", this.backupDir);
+  }
+  pruneOldBackups() {
+    try {
+      const autoBackups = import_fs2.default.readdirSync(this.backupDir).filter((f) => f.startsWith("pos_auto_backup_") && f.endsWith(".zip")).map((f) => {
+        const fullPath = import_path2.default.join(this.backupDir, f);
+        return { fullPath, mtime: import_fs2.default.statSync(fullPath).mtimeMs };
+      }).sort((a, b) => b.mtime - a.mtime);
+      for (const old of autoBackups.slice(MAX_AUTO_BACKUPS)) {
+        import_fs2.default.unlinkSync(old.fullPath);
+      }
+    } catch (err) {
+      console.warn("Could not prune old auto-backups:", err);
+    }
+  }
+  async createDailyAutoBackup() {
+    try {
+      if (!import_fs2.default.existsSync(this.dbPath)) return;
+      const today = (/* @__PURE__ */ new Date()).toISOString().slice(0, 10);
+      const autoFileName = `pos_auto_backup_${today}.zip`;
+      const autoFilePath = import_path2.default.join(this.backupDir, autoFileName);
+      if (import_fs2.default.existsSync(autoFilePath)) {
+        return;
+      }
+      const zip = new AdmZip();
+      zip.addLocalFile(this.dbPath);
+      zip.writeZip(autoFilePath);
+      console.log("Daily auto-backup created:", autoFilePath);
+      this.pruneOldBackups();
+    } catch (err) {
+      console.error("Daily auto-backup failed:", err);
+    }
   }
   async createBackup() {
     try {
       if (!import_fs2.default.existsSync(this.dbPath)) {
-        console.error(
-          "Database not found:",
-          this.dbPath
-        );
+        console.error("Database not found:", this.dbPath);
         return {
           success: false,
           error: "Database file not found."
@@ -780,30 +837,17 @@ var BackupManager = class {
       }
       const dateStr = (/* @__PURE__ */ new Date()).toISOString().replace(/[:T]/g, "-").split(".")[0];
       const backupFileName = `pos_backup_${dateStr}.zip`;
-      const backupFilePath = import_path2.default.join(
-        this.backupDir,
-        backupFileName
-      );
+      const backupFilePath = import_path2.default.join(this.backupDir, backupFileName);
       const zip = new AdmZip();
-      zip.addLocalFile(
-        this.dbPath
-      );
-      zip.writeZip(
-        backupFilePath
-      );
-      console.log(
-        "Backup created:",
-        backupFilePath
-      );
+      zip.addLocalFile(this.dbPath);
+      zip.writeZip(backupFilePath);
+      console.log("Backup created:", backupFilePath);
       return {
         success: true,
         filePath: backupFilePath
       };
     } catch (error) {
-      console.error(
-        "Backup failed:",
-        error
-      );
+      console.error("Backup failed:", error);
       return {
         success: false,
         error: error?.message || "Backup failed"
@@ -812,21 +856,12 @@ var BackupManager = class {
   }
   async listBackups() {
     try {
-      if (!import_fs2.default.existsSync(
-        this.backupDir
-      )) {
+      if (!import_fs2.default.existsSync(this.backupDir)) {
         return [];
       }
-      const files = import_fs2.default.readdirSync(
-        this.backupDir
-      );
-      return files.filter(
-        (file) => file.endsWith(".zip")
-      ).map((file) => {
-        const fullPath = import_path2.default.join(
-          this.backupDir,
-          file
-        );
+      const files = import_fs2.default.readdirSync(this.backupDir);
+      return files.filter((file) => file.endsWith(".zip")).map((file) => {
+        const fullPath = import_path2.default.join(this.backupDir, file);
         const stats = import_fs2.default.statSync(fullPath);
         return {
           name: file,
@@ -838,10 +873,7 @@ var BackupManager = class {
         (a, b) => b.createdAt.getTime() - a.createdAt.getTime()
       );
     } catch (error) {
-      console.error(
-        "List backup error:",
-        error
-      );
+      console.error("List backup error:", error);
       return [];
     }
   }
@@ -851,20 +883,26 @@ var BackupManager = class {
 var import_fs3 = __toESM(require("fs"));
 var import_path3 = __toESM(require("path"));
 var import_os3 = __toESM(require("os"));
-var import_electron4 = require("electron");
 var AdmZip2 = require("adm-zip");
+var SQLITE_HEADER = Buffer.from("SQLite format 3\0", "utf8");
+function isValidSqliteFile(filePath) {
+  try {
+    const fd = import_fs3.default.openSync(filePath, "r");
+    const header = Buffer.alloc(16);
+    const bytesRead = import_fs3.default.readSync(fd, header, 0, 16, 0);
+    import_fs3.default.closeSync(fd);
+    return bytesRead === 16 && header.equals(SQLITE_HEADER);
+  } catch {
+    return false;
+  }
+}
 var RestoreManager = class {
   constructor() {
-    this.dbPath = import_path3.default.join(
-      import_electron4.app.getPath("userData"),
-      "shop.db"
-    );
-    console.log(
-      "Restore DB path:",
-      this.dbPath
-    );
+    this.dbPath = resolveActiveDatabasePath();
+    console.log("Restore DB path:", this.dbPath);
   }
   async restoreBackup(zipPath) {
+    let tempDir = null;
     try {
       if (!import_fs3.default.existsSync(zipPath)) {
         return {
@@ -872,77 +910,59 @@ var RestoreManager = class {
           error: "Backup file not found."
         };
       }
-      const tempDir = import_path3.default.join(
-        import_os3.default.tmpdir(),
-        `pos_restore_${Date.now()}`
-      );
-      import_fs3.default.mkdirSync(tempDir, {
-        recursive: true
-      });
-      const zip = new AdmZip2(
-        zipPath
-      );
-      zip.extractAllTo(
-        tempDir,
-        true
-      );
-      const extractedDbPath = import_path3.default.join(
-        tempDir,
-        "shop.db"
-      );
-      if (!import_fs3.default.existsSync(
-        extractedDbPath
-      )) {
-        import_fs3.default.rmSync(tempDir, {
-          recursive: true,
-          force: true
-        });
+      tempDir = import_path3.default.join(import_os3.default.tmpdir(), `pos_restore_${Date.now()}`);
+      import_fs3.default.mkdirSync(tempDir, { recursive: true });
+      const zip = new AdmZip2(zipPath);
+      zip.extractAllTo(tempDir, true);
+      const extractedDbPath = import_path3.default.join(tempDir, "shop.db");
+      if (!import_fs3.default.existsSync(extractedDbPath) || !isValidSqliteFile(extractedDbPath)) {
         return {
           success: false,
-          error: "Invalid backup file."
+          error: "Invalid or corrupted backup file."
         };
       }
       if (import_fs3.default.existsSync(this.dbPath)) {
-        const backupOldDb = this.dbPath + ".bak";
-        import_fs3.default.copyFileSync(
-          this.dbPath,
-          backupOldDb
-        );
+        import_fs3.default.copyFileSync(this.dbPath, this.dbPath + ".bak");
       }
-      import_fs3.default.copyFileSync(
-        extractedDbPath,
-        this.dbPath
-      );
-      import_fs3.default.rmSync(tempDir, {
-        recursive: true,
-        force: true
-      });
-      console.log(
-        "Database restored successfully"
-      );
-      return {
-        success: true
-      };
+      for (const suffix of ["-wal", "-shm"]) {
+        const sidecar = this.dbPath + suffix;
+        if (import_fs3.default.existsSync(sidecar)) {
+          import_fs3.default.unlinkSync(sidecar);
+        }
+      }
+      import_fs3.default.mkdirSync(import_path3.default.dirname(this.dbPath), { recursive: true });
+      import_fs3.default.copyFileSync(extractedDbPath, this.dbPath);
+      console.log("Database restored successfully");
+      return { success: true };
     } catch (error) {
-      console.error(
-        "Restore failed:",
-        error
-      );
+      console.error("Restore failed:", error);
       return {
         success: false,
         error: error?.message || "Restore failed"
       };
+    } finally {
+      if (tempDir && import_fs3.default.existsSync(tempDir)) {
+        import_fs3.default.rmSync(tempDir, { recursive: true, force: true });
+      }
     }
   }
 };
 
 // electron/ipc/backup.ipc.ts
+async function checkpointDatabase() {
+  try {
+    const { prisma: prisma2 } = await Promise.resolve().then(() => (init_prisma(), prisma_exports));
+    await prisma2.$executeRawUnsafe("PRAGMA wal_checkpoint(FULL);");
+  } catch (err) {
+    console.warn("WAL checkpoint skipped:", err);
+  }
+}
 function setupBackupIpc() {
-  const userDataPath = import_electron5.app.getPath("userData");
   const backupManager = new BackupManager();
   const restoreManager = new RestoreManager();
-  import_electron5.ipcMain.handle("backup:create", async () => {
+  import_electron4.ipcMain.handle("backup:create", async () => {
     try {
+      await checkpointDatabase();
       const result = await backupManager.createBackup();
       return result;
     } catch (error) {
@@ -950,7 +970,7 @@ function setupBackupIpc() {
       return { success: false, error: error.message };
     }
   });
-  import_electron5.ipcMain.handle("backup:list", async () => {
+  import_electron4.ipcMain.handle("backup:list", async () => {
     try {
       return await backupManager.listBackups();
     } catch (error) {
@@ -958,11 +978,11 @@ function setupBackupIpc() {
       return [];
     }
   });
-  import_electron5.ipcMain.handle("backup:restore", async (event, filePath) => {
+  import_electron4.ipcMain.handle("backup:restore", async (event, filePath) => {
     try {
       let pathToRestore = filePath;
       if (!pathToRestore) {
-        const { canceled, filePaths } = await import_electron5.dialog.showOpenDialog({
+        const { canceled, filePaths } = await import_electron4.dialog.showOpenDialog({
           properties: ["openFile"],
           filters: [{ name: "ZIP Archives", extensions: ["zip"] }]
         });
@@ -981,13 +1001,13 @@ function setupBackupIpc() {
 }
 
 // electron/main.ts
-var isDev = !import_electron7.app.isPackaged;
+var isDev = !import_electron6.app.isPackaged;
 var mainWindow = null;
 var nextServer = null;
 var NEXT_PORT = 3e3;
-import_electron7.app.disableHardwareAcceleration();
-import_electron7.app.commandLine.appendSwitch("disable-gpu");
-import_electron7.app.commandLine.appendSwitch(
+import_electron6.app.disableHardwareAcceleration();
+import_electron6.app.commandLine.appendSwitch("disable-gpu");
+import_electron6.app.commandLine.appendSwitch(
   "js-flags",
   "--max-old-space-size=4096"
 );
@@ -1096,7 +1116,7 @@ ${serverPath}`
   );
 }
 function createWindow() {
-  mainWindow = new import_electron7.BrowserWindow({
+  mainWindow = new import_electron6.BrowserWindow({
     width: 1400,
     height: 900,
     minWidth: 1200,
@@ -1148,13 +1168,13 @@ function createWindow() {
     mainWindow = null;
   });
 }
-import_electron7.app.whenReady().then(async () => {
+import_electron6.app.whenReady().then(async () => {
   setupPrinterIpc();
   setupBackupIpc();
-  import_electron7.ipcMain.handle(
+  import_electron6.ipcMain.handle(
     "get-app-path",
     () => {
-      return import_electron7.app.getAppPath();
+      return import_electron6.app.getAppPath();
     }
   );
   process.env.AK_ENV = isDev ? "development" : "production";
@@ -1162,10 +1182,12 @@ import_electron7.app.whenReady().then(async () => {
     initializeDatabase: initializeDatabase2
   } = await Promise.resolve().then(() => (init_init_db(), init_db_exports));
   await initializeDatabase2();
+  await checkpointDatabase();
+  await new BackupManager().createDailyAutoBackup();
   await startNextServer();
   createWindow();
-  import_electron7.app.on("activate", () => {
-    if (import_electron7.BrowserWindow.getAllWindows().length === 0) {
+  import_electron6.app.on("activate", () => {
+    if (import_electron6.BrowserWindow.getAllWindows().length === 0) {
       createWindow();
     }
   });
@@ -1175,7 +1197,9 @@ import_electron7.app.whenReady().then(async () => {
     err
   );
 });
-import_electron7.app.on("before-quit", () => {
+import_electron6.app.on("before-quit", () => {
+  checkpointDatabase().catch(() => {
+  });
   if (nextServer && !nextServer.killed) {
     console.log(
       "Stopping Next.js server..."
@@ -1184,9 +1208,9 @@ import_electron7.app.on("before-quit", () => {
     nextServer = null;
   }
 });
-import_electron7.app.on("window-all-closed", () => {
+import_electron6.app.on("window-all-closed", () => {
   if (process.platform !== "darwin") {
-    import_electron7.app.quit();
+    import_electron6.app.quit();
   }
 });
 //# sourceMappingURL=main.js.map

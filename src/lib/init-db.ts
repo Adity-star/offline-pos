@@ -1,4 +1,5 @@
 import { Prisma } from '@prisma/client'
+import bcrypt from 'bcryptjs'
 import { app } from 'electron'
 import fs from 'fs'
 import path from 'path'
@@ -407,8 +408,19 @@ export async function initializeDatabase() {
 
   ensureDatabaseExists()
 
+  // Enable SQLite durability & concurrency settings (safe for power-loss & growth)
+  await prisma.$executeRawUnsafe(`PRAGMA journal_mode = WAL;`)
+  await prisma.$executeRawUnsafe(`PRAGMA synchronous = NORMAL;`)
+  await prisma.$executeRawUnsafe(`PRAGMA busy_timeout = 5000;`)
+  await prisma.$executeRawUnsafe(`PRAGMA foreign_keys = ON;`)
+
   // Run schema migrations to patch any existing DB
   await runMigrations()
+
+  // Ensure performance indexes for long-term scalability (safe, non-destructive)
+  await prisma.$executeRawUnsafe(`CREATE INDEX IF NOT EXISTS "Sale_paymentMode_idx" ON "Sale"("paymentMode")`)
+  await prisma.$executeRawUnsafe(`CREATE INDEX IF NOT EXISTS "Sale_isDeleted_createdAt_idx" ON "Sale"("isDeleted", "createdAt")`)
+  await prisma.$executeRawUnsafe(`CREATE INDEX IF NOT EXISTS "Product_isActive_currentStock_idx" ON "Product"("isActive", "currentStock")`)
 
   const existingSettings =
     await prisma.setting.count()
@@ -466,6 +478,25 @@ export async function initializeDatabase() {
 
   console.log(
     'Ensured default offline system user'
+  )
+
+  const loginPasswordHash = await bcrypt.hash('5080', 10)
+  await prisma.user.upsert({
+    where: {
+      username: 'sagar1',
+    },
+    update: {},
+    create: {
+      username: 'sagar1',
+      password: loginPasswordHash,
+      fullName: 'Sagar',
+      role: 'ADMIN',
+      isActive: true,
+    },
+  })
+
+  console.log(
+    'Ensured default login user (sagar1)'
   )
 
 

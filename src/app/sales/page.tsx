@@ -276,7 +276,7 @@ export default function SalesPage() {
             <TableRow>
               <TableHead>Date</TableHead>
               <TableHead>Invoice #</TableHead>
-              <TableHead>Customer</TableHead>
+              <TableHead>Items</TableHead>
               <TableHead>Payment</TableHead>
               <TableHead>Status</TableHead>
               <TableHead className="text-right">Grand Total</TableHead>
@@ -306,6 +306,15 @@ export default function SalesPage() {
                 const paidAmount = Number(sale.paidAmount || 0)
                 const dueAmount = Number(sale.dueAmount || 0)
                 const grandTotal = Number(sale.grandTotal || 0)
+                const items = sale.saleItems || []
+                const itemsPreview = items
+                  .slice(0, 2)
+                  .map((i: any) => `${i.productName} ×${i.quantity}`)
+                  .join(', ')
+                const itemsTooltip = items
+                  .map((i: any) => `${i.productName} ×${i.quantity}`)
+                  .join('\n')
+                const extraItemsCount = Math.max(0, items.length - 2)
                 const modeKey = String(sale.paymentMode || 'CASH').toUpperCase()
                 const modeConfig = PAYMENT_MODE_STYLES[modeKey] || {
                   label: modeKey,
@@ -322,7 +331,18 @@ export default function SalesPage() {
                   >
                     <TableCell>{format(new Date(sale.createdAt), 'dd MMM yyyy, hh:mm a')}</TableCell>
                     <TableCell className="font-medium text-muted-foreground">{sale.invoiceNumber}</TableCell>
-                    <TableCell>{sale.customerName}</TableCell>
+                    <TableCell className="max-w-[220px]" title={itemsTooltip}>
+                      {items.length > 0 ? (
+                        <div className="text-xs leading-snug">
+                          <span className="line-clamp-1 font-medium text-foreground">{itemsPreview}</span>
+                          {extraItemsCount > 0 && (
+                            <span className="text-muted-foreground">+{extraItemsCount} more</span>
+                          )}
+                        </div>
+                      ) : (
+                        <span className="text-xs text-muted-foreground">—</span>
+                      )}
+                    </TableCell>
                     <TableCell>
                       <span className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md border text-xs font-medium ${modeConfig.className}`}>
                         <ModeIcon className="w-3.5 h-3.5" />

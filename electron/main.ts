@@ -4,7 +4,8 @@ import { spawn, ChildProcess } from 'child_process'
 import fs from 'fs'
 
 import { setupPrinterIpc } from './ipc/printer.ipc.js'
-import { setupBackupIpc } from './ipc/backup.ipc.js'
+import { setupBackupIpc, checkpointDatabase } from './ipc/backup.ipc.js'
+import { BackupManager } from './backup/backup-manager.js'
 
 const isDev = !app.isPackaged
 
@@ -294,6 +295,10 @@ app
     // Initialize SQLite / Prisma
     await initializeDatabase()
 
+    // Create automatic daily backup (keeps latest 30)
+    await checkpointDatabase()
+    await new BackupManager().createDailyAutoBackup()
+
     // Start bundled Next.js server
     await startNextServer()
 
@@ -321,6 +326,7 @@ app
 // ---------------------------------------------------
 
 app.on('before-quit', () => {
+  checkpointDatabase().catch(() => {})
   if (
     nextServer &&
     !nextServer.killed

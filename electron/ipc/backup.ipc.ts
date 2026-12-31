@@ -1,17 +1,23 @@
-import { ipcMain, app, dialog } from 'electron'
+import { ipcMain, dialog } from 'electron'
 import { BackupManager } from '../backup/backup-manager'
 import { RestoreManager } from '../backup/restore-manager'
+
+export async function checkpointDatabase() {
+  try {
+    const { prisma } = await import('../../src/lib/prisma')
+    await prisma.$executeRawUnsafe('PRAGMA wal_checkpoint(FULL);')
+  } catch (err) {
+    console.warn('WAL checkpoint skipped:', err)
+  }
+}
+
 export function setupBackupIpc() {
-  const userDataPath = app.getPath('userData')
-
-  const backupManager =
-     new BackupManager()
-
-  const restoreManager =
-     new RestoreManager()
+  const backupManager = new BackupManager()
+  const restoreManager = new RestoreManager()
 
   ipcMain.handle('backup:create', async () => {
     try {
+      await checkpointDatabase()
       const result = await backupManager.createBackup()
       return result
     } catch (error: any) {
@@ -34,16 +40,16 @@ export function setupBackupIpc() {
       let pathToRestore = filePath
 
       if (!pathToRestore) {
-         // Open native file dialog if path not provided
-         const { canceled, filePaths } = await dialog.showOpenDialog({
-           properties: ['openFile'],
-           filters: [{ name: 'ZIP Archives', extensions: ['zip'] }]
-         })
+        // Open native file dialog if path not provided
+        const { canceled, filePaths } = await dialog.showOpenDialog({
+          properties: ['openFile'],
+          filters: [{ name: 'ZIP Archives', extensions: ['zip'] }],
+        })
 
-         if (canceled || filePaths.length === 0) {
-           return { success: false, error: 'Cancelled' }
-         }
-         pathToRestore = filePaths[0]
+        if (canceled || filePaths.length === 0) {
+          return { success: false, error: 'Cancelled' }
+        }
+        pathToRestore = filePaths[0]
       }
 
       const result = await restoreManager.restoreBackup(pathToRestore)
