@@ -5,7 +5,7 @@ import { RestoreManager } from '../backup/restore-manager'
 export async function checkpointDatabase() {
   try {
     const { prisma } = await import('../../src/lib/prisma')
-    await prisma.$executeRawUnsafe('PRAGMA wal_checkpoint(FULL);')
+    await prisma.$queryRawUnsafe('PRAGMA wal_checkpoint(FULL);')
   } catch (err) {
     console.warn('WAL checkpoint skipped:', err)
   }

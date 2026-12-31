@@ -432,10 +432,10 @@ async function initializeDatabase() {
     "Start database initialization..."
   );
   ensureDatabaseExists();
-  await prisma.$executeRawUnsafe(`PRAGMA journal_mode = WAL;`);
-  await prisma.$executeRawUnsafe(`PRAGMA synchronous = NORMAL;`);
-  await prisma.$executeRawUnsafe(`PRAGMA busy_timeout = 5000;`);
-  await prisma.$executeRawUnsafe(`PRAGMA foreign_keys = ON;`);
+  await prisma.$queryRawUnsafe(`PRAGMA journal_mode = WAL;`);
+  await prisma.$queryRawUnsafe(`PRAGMA synchronous = NORMAL;`);
+  await prisma.$queryRawUnsafe(`PRAGMA busy_timeout = 5000;`);
+  await prisma.$queryRawUnsafe(`PRAGMA foreign_keys = ON;`);
   await runMigrations();
   await prisma.$executeRawUnsafe(`CREATE INDEX IF NOT EXISTS "Sale_paymentMode_idx" ON "Sale"("paymentMode")`);
   await prisma.$executeRawUnsafe(`CREATE INDEX IF NOT EXISTS "Sale_isDeleted_createdAt_idx" ON "Sale"("isDeleted", "createdAt")`);
@@ -952,7 +952,7 @@ var RestoreManager = class {
 async function checkpointDatabase() {
   try {
     const { prisma: prisma2 } = await Promise.resolve().then(() => (init_prisma(), prisma_exports));
-    await prisma2.$executeRawUnsafe("PRAGMA wal_checkpoint(FULL);");
+    await prisma2.$queryRawUnsafe("PRAGMA wal_checkpoint(FULL);");
   } catch (err) {
     console.warn("WAL checkpoint skipped:", err);
   }

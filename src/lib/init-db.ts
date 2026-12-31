@@ -409,10 +409,11 @@ export async function initializeDatabase() {
   ensureDatabaseExists()
 
   // Enable SQLite durability & concurrency settings (safe for power-loss & growth)
-  await prisma.$executeRawUnsafe(`PRAGMA journal_mode = WAL;`)
-  await prisma.$executeRawUnsafe(`PRAGMA synchronous = NORMAL;`)
-  await prisma.$executeRawUnsafe(`PRAGMA busy_timeout = 5000;`)
-  await prisma.$executeRawUnsafe(`PRAGMA foreign_keys = ON;`)
+  // SQLite PRAGMAs that return a row require $queryRawUnsafe in Prisma
+  await prisma.$queryRawUnsafe(`PRAGMA journal_mode = WAL;`)
+  await prisma.$queryRawUnsafe(`PRAGMA synchronous = NORMAL;`)
+  await prisma.$queryRawUnsafe(`PRAGMA busy_timeout = 5000;`)
+  await prisma.$queryRawUnsafe(`PRAGMA foreign_keys = ON;`)
 
   // Run schema migrations to patch any existing DB
   await runMigrations()
