@@ -11,7 +11,7 @@ export interface AppSettings {
   invoicePrefix: string
   taxPercentage: number
   currencySymbol: string
-  printTemplate: 'THERMAL_80MM' | 'A4'
+  printTemplate: 'THERMAL_80MM' | 'THERMAL_58MM' | 'A4'
   allowNegativeStock: boolean
   bankName?: string
   bankAccountName?: string

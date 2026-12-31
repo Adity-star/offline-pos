@@ -20,7 +20,9 @@ import {
   Package,
   Clock,
   Wrench,
-  Percent
+  Percent,
+  Banknote,
+  Smartphone,
 } from 'lucide-react'
 
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -122,7 +124,35 @@ export default function DashboardPage() {
         />
       </div>
 
-      {/* KPI Grid 2 */}
+      {/* KPI Grid 2: Payment Mode Breakdown (Cash & UPI) */}
+      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+        <StatCard
+          title="Today's Cash"
+          value={formatCurrency(stats.todayCashPayment)}
+          icon={Banknote}
+          description="Received via Cash today"
+        />
+        <StatCard
+          title="Today's UPI"
+          value={formatCurrency(stats.todayUpiPayment)}
+          icon={Smartphone}
+          description="Received via UPI today"
+        />
+        <StatCard
+          title="Total Cash (All Time)"
+          value={formatCurrency(stats.totalCashPayment)}
+          icon={Banknote}
+          description="All-time Cash payments"
+        />
+        <StatCard
+          title="Total UPI (All Time)"
+          value={formatCurrency(stats.totalUpiPayment)}
+          icon={Smartphone}
+          description="All-time UPI payments"
+        />
+      </div>
+
+      {/* KPI Grid 3 */}
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
         <StatCard
           title="Total Transactions"

@@ -27,7 +27,7 @@ const settingsSchema = z.object({
   invoicePrefix: z.string().optional(),
   taxPercentage: z.number().min(0).max(100),
   currencySymbol: z.string().min(1, 'Symbol required'),
-  printTemplate: z.enum(['THERMAL_80MM', 'A4']),
+  printTemplate: z.enum(['THERMAL_80MM', 'THERMAL_58MM', 'A4']),
   allowNegativeStock: z.boolean(),
   
   bankName: z.string().optional(),
@@ -243,6 +243,7 @@ export default function SettingsPage() {
                     >
                       <option value="A4">A4 Invoice (Professional)</option>
                       <option value="THERMAL_80MM">Thermal Receipt (80mm)</option>
+                      <option value="THERMAL_58MM">Thermal Receipt (58mm)</option>
                     </select>
                   </div>
                   <div className="space-y-2 flex flex-col justify-end pb-2">

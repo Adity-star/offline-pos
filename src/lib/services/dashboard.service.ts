@@ -19,6 +19,7 @@ export const dashboardService = {
       totalProducts,
       pendingCustomerAmount,
       pendingSupplierAmount,
+      allSalesWithPayments,
     ] = await Promise.all([
       // Today's revenue
       prisma.sale.aggregate({
@@ -85,7 +86,60 @@ export const dashboardService = {
       prisma.supplier.aggregate({
         _sum: { pendingAmount: true },
       }),
+      // Payment mode breakdown (sales + any follow-up due payments)
+      prisma.sale.findMany({
+        where: { isDeleted: false },
+        select: {
+          paymentMode: true,
+          paidAmount: true,
+          createdAt: true,
+          payments: {
+            select: {
+              amount: true,
+              paymentMode: true,
+              createdAt: true,
+            },
+          },
+        },
+      }),
     ])
+
+    let todayCashPayment = 0
+    let todayUpiPayment = 0
+    let totalCashPayment = 0
+    let totalUpiPayment = 0
+
+    for (const sale of allSalesWithPayments) {
+      const followUpTotal = sale.payments.reduce((sum, p) => sum + Number(p.amount ?? 0), 0)
+      const initialPaid = Math.max(0, Number(sale.paidAmount ?? 0) - followUpTotal)
+      const saleMode = String(sale.paymentMode || 'CASH').toUpperCase()
+      const isSaleToday = sale.createdAt >= todayStart
+
+      if (initialPaid > 0) {
+        if (saleMode === 'CASH') {
+          totalCashPayment += initialPaid
+          if (isSaleToday) todayCashPayment += initialPaid
+        } else if (saleMode === 'UPI') {
+          totalUpiPayment += initialPaid
+          if (isSaleToday) todayUpiPayment += initialPaid
+        }
+      }
+
+      for (const p of sale.payments) {
+        const amt = Number(p.amount ?? 0)
+        const mode = String(p.paymentMode || 'CASH').toUpperCase()
+        const isPaymentToday = p.createdAt >= todayStart
+        if (amt > 0) {
+          if (mode === 'CASH') {
+            totalCashPayment += amt
+            if (isPaymentToday) todayCashPayment += amt
+          } else if (mode === 'UPI') {
+            totalUpiPayment += amt
+            if (isPaymentToday) todayUpiPayment += amt
+          }
+        }
+      }
+    }
 
     const todayCashIn = Number(todaysSales._sum.paidAmount ?? 0)
     const todayCashOut = Number(todaysPurchases._sum.paidAmount ?? 0)
@@ -104,6 +158,10 @@ export const dashboardService = {
       todayCashIn,
       todayCashOut,
       todayNetCashFlow: todayCashIn - todayCashOut,
+      todayCashPayment,
+      todayUpiPayment,
+      totalCashPayment,
+      totalUpiPayment,
 
       monthlyRevenue: Number(monthlySales._sum.grandTotal ?? 0),
       monthlyProfit: Number(monthlySales._sum.totalProfit ?? 0),

@@ -200,9 +200,11 @@ function renderThermalLineItems(sale: PrintableSale): string {
 
 export const generateThermalReceiptHTML = (
   sale: PrintableSale,
-  settings: PrintableSettings
+  settings: PrintableSettings,
+  paperWidth: '80mm' | '58mm' = '80mm'
 ) => {
   const symbol = settings.currencySymbol || '₹'
+  const is58mm = paperWidth === '58mm'
 
   let calculatedSubtotal = 0
   sale.items.forEach(item => {
@@ -221,19 +223,19 @@ export const generateThermalReceiptHTML = (
 <title>Receipt - ${sale.invoiceNumber}</title>
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; }
-  body { font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; width: 80mm; margin: 0 auto; padding: 4mm 5mm; font-size: 12px; line-height: 1.4; color: #000; }
+  body { font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; width: ${is58mm ? '58mm' : '80mm'}; margin: 0 auto; padding: ${is58mm ? '2mm 3mm' : '4mm 5mm'}; font-size: ${is58mm ? '10px' : '12px'}; line-height: ${is58mm ? '1.3' : '1.4'}; color: #000; }
   .text-center { text-align: center; }
   .text-right { text-align: right; }
   .sep { border-bottom: 1px dashed #000; margin: 4px 0; }
-  .store-name { font-size: 16px; font-weight: bold; text-transform: uppercase; margin-bottom: 1px; }
-  .info-sm { font-size: 10px; }
+  .store-name { font-size: ${is58mm ? '13px' : '16px'}; font-weight: bold; text-transform: uppercase; margin-bottom: 1px; }
+  .info-sm { font-size: ${is58mm ? '9px' : '10px'}; }
   table { width: 100%; border-collapse: collapse; margin: 4px 0; }
-  th, td { padding: 2px 0; text-align: left; font-size: 11px; }
-  th { border-top: 1px solid #000; border-bottom: 1px solid #000; font-weight: bold; font-size: 10px; text-transform: uppercase; }
-  .item-name { max-width: 38mm; word-break: break-word; }
-  .totals-row { display: flex; justify-content: space-between; margin: 2px 0; font-size: 11px; }
-  .grand-total { font-size: 16px; font-weight: bold; padding-top: 4px; border-top: 1px dashed #000; margin-top: 2px; }
-  .footer { font-size: 10px; text-align: center; margin-top: 8px; }
+  th, td { padding: 2px 0; text-align: left; font-size: ${is58mm ? '9.5px' : '11px'}; }
+  th { border-top: 1px solid #000; border-bottom: 1px solid #000; font-weight: bold; font-size: ${is58mm ? '9px' : '10px'}; text-transform: uppercase; }
+  .item-name { max-width: ${is58mm ? '24mm' : '38mm'}; word-break: break-word; }
+  .totals-row { display: flex; justify-content: space-between; margin: 2px 0; font-size: ${is58mm ? '10px' : '11px'}; }
+  .grand-total { font-size: ${is58mm ? '13px' : '16px'}; font-weight: bold; padding-top: 4px; border-top: 1px dashed #000; margin-top: 2px; }
+  .footer { font-size: ${is58mm ? '9px' : '10px'}; text-align: center; margin-top: 8px; }
 </style>
 </head>
 <body>
@@ -247,10 +249,14 @@ export const generateThermalReceiptHTML = (
 </div>
 
 <div class="sep" style="padding-bottom:4px">
-  <div style="display:flex;justify-content:space-between">
-    <span><strong>Date:</strong> ${new Date(sale.createdAt).toLocaleString('en-IN')}</span>
-    <span><strong>Bill#:</strong> ${sale.invoiceNumber}</span>
-  </div>
+  ${is58mm
+    ? `<div><strong>Bill#:</strong> ${sale.invoiceNumber}</div>
+       <div><strong>Date:</strong> ${new Date(sale.createdAt).toLocaleString('en-IN')}</div>`
+    : `<div style="display:flex;justify-content:space-between">
+         <span><strong>Date:</strong> ${new Date(sale.createdAt).toLocaleString('en-IN')}</span>
+         <span><strong>Bill#:</strong> ${sale.invoiceNumber}</span>
+       </div>`
+  }
   <div><strong>Customer:</strong> ${sale.customerName || 'Walk-in'}</div>
   ${sale.customerMobile ? `<div><strong>Mobile:</strong> ${sale.customerMobile}</div>` : ''}
 </div>
@@ -258,10 +264,10 @@ export const generateThermalReceiptHTML = (
 <table>
   <thead>
     <tr>
-      <th style="width:45%">Item</th>
-      <th class="text-center" style="width:13%">Qty</th>
-      <th class="text-right" style="width:21%">Rate</th>
-      <th class="text-right" style="width:21%">Total</th>
+      <th style="width:${is58mm ? '42%' : '45%'}">Item</th>
+      <th class="text-center" style="width:${is58mm ? '14%' : '13%'}">Qty</th>
+      <th class="text-right" style="width:${is58mm ? '22%' : '21%'}">Rate</th>
+      <th class="text-right" style="width:${is58mm ? '22%' : '21%'}">Total</th>
     </tr>
   </thead>
   <tbody>${renderThermalLineItems(sale)}</tbody>

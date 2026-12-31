@@ -6,7 +6,9 @@ function mapSettingsResponse(settings: Awaited<ReturnType<typeof settingsService
   const printTemplate =
     settings.thermalPaperWidth === 'A4' || thermal.includes('a4')
       ? 'A4'
-      : 'THERMAL_80MM'
+      : thermal.includes('58')
+        ? 'THERMAL_58MM'
+        : 'THERMAL_80MM'
 
   return {
     ...settings,
@@ -38,6 +40,8 @@ export async function PUT(request: NextRequest) {
     }
     if (body.printTemplate === 'A4') {
       payload.thermalPaperWidth = 'A4'
+    } else if (body.printTemplate === 'THERMAL_58MM') {
+      payload.thermalPaperWidth = '58mm'
     } else if (body.printTemplate === 'THERMAL_80MM') {
       payload.thermalPaperWidth = '80mm'
     }

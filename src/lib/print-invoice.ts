@@ -10,6 +10,7 @@ import {
 
 export type PrintTemplate =
   | 'THERMAL_80MM'
+  | 'THERMAL_58MM'
   | 'A4'
 
 
@@ -286,6 +287,13 @@ export function normalizeSettingsForPrint(
   ) {
 
     printTemplate = 'A4'
+
+  } else if (
+    settings.printTemplate === 'THERMAL_58MM' ||
+    thermal.includes('58')
+  ) {
+
+    printTemplate = 'THERMAL_58MM'
 
   }
 
@@ -1106,7 +1114,8 @@ export function buildInvoiceHtml(
     )
     : generateThermalReceiptHTML(
       sale,
-      settings
+      settings,
+      settings.printTemplate === 'THERMAL_58MM' ? '58mm' : '80mm'
     )
 }
 
