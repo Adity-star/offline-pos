@@ -787,6 +787,7 @@ var BackupManager = class {
       "Desktop",
       "OfflinePOS_Backups"
     );
+    this.configPath = import_path2.default.join(import_electron3.app.getPath("userData"), "backup-config.json");
     if (!import_fs2.default.existsSync(this.backupDir)) {
       import_fs2.default.mkdirSync(this.backupDir, {
         recursive: true
@@ -794,6 +795,49 @@ var BackupManager = class {
     }
     console.log("Database path:", this.dbPath);
     console.log("Backup directory:", this.backupDir);
+  }
+  getConfig() {
+    try {
+      if (import_fs2.default.existsSync(this.configPath)) {
+        const raw = import_fs2.default.readFileSync(this.configPath, "utf-8");
+        const parsed = JSON.parse(raw);
+        return {
+          secondaryBackupDir: typeof parsed?.secondaryBackupDir === "string" && parsed.secondaryBackupDir.trim() ? parsed.secondaryBackupDir.trim() : null
+        };
+      }
+    } catch (err) {
+      console.warn("Could not read backup config:", err);
+    }
+    return { secondaryBackupDir: null };
+  }
+  setSecondaryDir(dir) {
+    const config = {
+      secondaryBackupDir: dir && dir.trim() ? dir.trim() : null
+    };
+    try {
+      import_fs2.default.mkdirSync(import_path2.default.dirname(this.configPath), { recursive: true });
+      import_fs2.default.writeFileSync(this.configPath, JSON.stringify(config, null, 2), "utf-8");
+    } catch (err) {
+      console.error("Could not save backup config:", err);
+      throw err;
+    }
+    return config;
+  }
+  copyToSecondary(sourceFilePath, fileName) {
+    const { secondaryBackupDir } = this.getConfig();
+    if (!secondaryBackupDir) return {};
+    try {
+      if (!import_fs2.default.existsSync(secondaryBackupDir)) {
+        return { secondaryError: `Secondary folder not accessible: ${secondaryBackupDir}` };
+      }
+      const destPath = import_path2.default.join(secondaryBackupDir, fileName);
+      import_fs2.default.copyFileSync(sourceFilePath, destPath);
+      console.log("Secondary backup copied:", destPath);
+      return { secondaryCopyPath: destPath };
+    } catch (err) {
+      console.warn("Secondary backup copy failed:", err);
+      return { secondaryError: err?.message || "Failed to copy to secondary folder" };
+    }
   }
   pruneOldBackups() {
     try {
@@ -821,6 +865,7 @@ var BackupManager = class {
       zip.addLocalFile(this.dbPath);
       zip.writeZip(autoFilePath);
       console.log("Daily auto-backup created:", autoFilePath);
+      this.copyToSecondary(autoFilePath, autoFileName);
       this.pruneOldBackups();
     } catch (err) {
       console.error("Daily auto-backup failed:", err);
@@ -842,9 +887,15 @@ var BackupManager = class {
       zip.addLocalFile(this.dbPath);
       zip.writeZip(backupFilePath);
       console.log("Backup created:", backupFilePath);
+      const { secondaryCopyPath, secondaryError } = this.copyToSecondary(
+        backupFilePath,
+        backupFileName
+      );
       return {
         success: true,
-        filePath: backupFilePath
+        filePath: backupFilePath,
+        secondaryCopyPath,
+        secondaryError
       };
     } catch (error) {
       console.error("Backup failed:", error);
@@ -853,6 +904,35 @@ var BackupManager = class {
         error: error?.message || "Backup failed"
       };
     }
+  }
+  async getBackupStatus() {
+    const backups = await this.listBackups();
+    const { secondaryBackupDir } = this.getConfig();
+    const secondaryDirAvailable = Boolean(
+      secondaryBackupDir && import_fs2.default.existsSync(secondaryBackupDir)
+    );
+    if (backups.length === 0) {
+      return {
+        lastBackupAt: null,
+        lastBackupName: null,
+        daysSinceBackup: null,
+        totalBackups: 0,
+        secondaryBackupDir,
+        secondaryDirAvailable
+      };
+    }
+    const latest = backups[0];
+    const lastDate = new Date(latest.createdAt);
+    const diffMs = Math.max(0, Date.now() - lastDate.getTime());
+    const daysSinceBackup = Math.floor(diffMs / (1e3 * 60 * 60 * 24));
+    return {
+      lastBackupAt: lastDate.toISOString(),
+      lastBackupName: latest.name,
+      daysSinceBackup,
+      totalBackups: backups.length,
+      secondaryBackupDir,
+      secondaryDirAvailable
+    };
   }
   async listBackups() {
     try {
@@ -976,6 +1056,48 @@ function setupBackupIpc() {
     } catch (error) {
       console.error("Backup list error:", error);
       return [];
+    }
+  });
+  import_electron4.ipcMain.handle("backup:status", async () => {
+    try {
+      return await backupManager.getBackupStatus();
+    } catch (error) {
+      console.error("Backup status error:", error);
+      return {
+        lastBackupAt: null,
+        lastBackupName: null,
+        daysSinceBackup: null,
+        totalBackups: 0,
+        secondaryBackupDir: null,
+        secondaryDirAvailable: false
+      };
+    }
+  });
+  import_electron4.ipcMain.handle("backup:choose-secondary-dir", async () => {
+    try {
+      const { canceled, filePaths } = await import_electron4.dialog.showOpenDialog({
+        title: "Choose Secondary Backup Folder (USB / Google Drive)",
+        properties: ["openDirectory", "createDirectory"]
+      });
+      if (canceled || filePaths.length === 0) {
+        return { success: false, cancelled: true };
+      }
+      backupManager.setSecondaryDir(filePaths[0]);
+      const status = await backupManager.getBackupStatus();
+      return { success: true, status };
+    } catch (error) {
+      console.error("Choose secondary dir error:", error);
+      return { success: false, error: error.message };
+    }
+  });
+  import_electron4.ipcMain.handle("backup:clear-secondary-dir", async () => {
+    try {
+      backupManager.setSecondaryDir(null);
+      const status = await backupManager.getBackupStatus();
+      return { success: true, status };
+    } catch (error) {
+      console.error("Clear secondary dir error:", error);
+      return { success: false, error: error.message };
     }
   });
   import_electron4.ipcMain.handle("backup:restore", async (event, filePath) => {

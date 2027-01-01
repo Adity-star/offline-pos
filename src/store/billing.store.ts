@@ -10,6 +10,7 @@ export interface CartItem {
   buyRate: number
   maxStock: number
   discountPercent?: number
+  isCustom?: boolean
 }
 
 interface CustomerInfo {
@@ -65,7 +66,7 @@ export const useBillingStore = create<BillingState>()(
       addItem: (newItem) => set((state) => {
         const existing = state.items.find(i => i.productId === newItem.productId)
         if (existing) {
-          if (existing.quantity >= newItem.maxStock) return state;
+          if (!existing.isCustom && existing.quantity >= newItem.maxStock) return state;
           return {
             items: state.items.map(i => 
               i.productId === newItem.productId 
@@ -76,10 +77,11 @@ export const useBillingStore = create<BillingState>()(
         }
         const itemToAdd = {
           ...newItem,
-          quantity: 1,
+          quantity: Math.max(1, Number(newItem.quantity) || 1),
           saleRate: Number(newItem.saleRate),
-          buyRate: Number(newItem.buyRate),
+          buyRate: Number(newItem.buyRate) || 0,
           discountPercent: Number(newItem.discountPercent) || 0,
+          isCustom: Boolean(newItem.isCustom),
         }
         return { items: [...state.items, itemToAdd] }
       }),
@@ -94,7 +96,7 @@ export const useBillingStore = create<BillingState>()(
         return {
           items: state.items.map(i => {
             if (i.productId === productId) {
-              const safeQuantity = Math.min(quantity, i.maxStock)
+              const safeQuantity = i.isCustom ? quantity : Math.min(quantity, i.maxStock)
               return { ...i, quantity: safeQuantity }
             }
             return i

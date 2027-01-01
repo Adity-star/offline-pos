@@ -23,6 +23,9 @@ export interface CreateSaleInput {
 
   items: Array<{
     productId: string
+    name?: string
+    buyRate?: number
+    isCustom?: boolean
     quantity: number
     saleRate?: number
     discountPercent?: number
@@ -66,10 +69,60 @@ export interface SaleFilters {
 export const saleService = {
   async create(input: CreateSaleInput) {
     return prisma.$transaction(async (tx) => {
-      // 1. Fetch products & validate stock
+      // 1. Fetch products & validate stock (supports one-off custom/repair items)
+
+      const settingsForStock =
+        await tx.setting.findFirst()
+      const allowNegative =
+        settingsForStock?.allowNegativeStock ?? false
+
+      let servicePlaceholderProduct: { id: string; name: string; sku: string; costPrice: Prisma.Decimal; sellingPrice: Prisma.Decimal; currentStock: number } | null = null
+
+      const getServicePlaceholderProduct = async () => {
+        if (servicePlaceholderProduct) return servicePlaceholderProduct
+        const existing = await tx.product.findUnique({ where: { sku: 'SERVICE-CUSTOM' } })
+        if (existing) {
+          servicePlaceholderProduct = existing
+          return existing
+        }
+        const repairCategory =
+          (await tx.category.findUnique({ where: { name: 'Repairing' } })) ||
+          (await tx.category.findFirst())
+        if (!repairCategory) {
+          throw new Error('No category found to record custom service item')
+        }
+        servicePlaceholderProduct = await tx.product.create({
+          data: {
+            name: 'Custom Repair / Service',
+            sku: 'SERVICE-CUSTOM',
+            categoryId: repairCategory.id,
+            unitType: 'srv',
+            costPrice: new Prisma.Decimal(0),
+            sellingPrice: new Prisma.Decimal(0),
+            currentStock: 0,
+            minStockAlert: 0,
+            isActive: false,
+            notes: 'System placeholder for one-off repair/custom billing items',
+          },
+        })
+        return servicePlaceholderProduct
+      }
 
       const productsWithItems = await Promise.all(
         input.items.map(async (item) => {
+          if (item.isCustom || String(item.productId).startsWith('custom-')) {
+            const product = await getServicePlaceholderProduct()
+            return {
+              product,
+              quantity: item.quantity,
+              saleRate: item.saleRate,
+              buyRate: item.buyRate,
+              discountPercent: item.discountPercent,
+              isCustom: true,
+              customName: item.name?.trim() || 'Repair / Service',
+            }
+          }
+
           const product =
             await tx.product.findUnique({
               where: {
@@ -89,13 +142,6 @@ export const saleService = {
             )
           }
 
-          const settings =
-            await tx.setting.findFirst()
-
-          const allowNegative =
-            settings?.allowNegativeStock ??
-            false
-
           if (
             !allowNegative &&
             product.currentStock <
@@ -110,7 +156,10 @@ export const saleService = {
             product,
             quantity: item.quantity,
             saleRate: item.saleRate,
+            buyRate: undefined as number | undefined,
             discountPercent: item.discountPercent,
+            isCustom: false,
+            customName: undefined as string | undefined,
           }
         })
       )
@@ -151,14 +200,18 @@ export const saleService = {
         product,
         quantity,
         saleRate,
+        buyRate,
         discountPercent,
+        isCustom,
+        customName,
       } of productsWithItems) {
         const unitPrice = saleRate != null ? Number(saleRate) : Number(product.sellingPrice)
+        const unitCost = isCustom ? Math.max(0, Number(buyRate) || 0) : Number(product.costPrice)
         const discPct = Math.max(0, Math.min(100, Number(discountPercent) || 0))
         const itemGross = unitPrice * quantity
         const itemDiscAmount = (itemGross * discPct) / 100
         const itemNet = itemGross - itemDiscAmount
-        const itemCost = Number(product.costPrice) * quantity
+        const itemCost = unitCost * quantity
 
         subtotal += itemNet
 
@@ -167,15 +220,15 @@ export const saleService = {
         saleItems.push({
           productId: product.id,
 
-          productName: product.name,
+          productName: isCustom ? (customName || 'Repair / Service') : product.name,
 
-          sku: product.sku,
+          sku: isCustom ? 'SERVICE' : product.sku,
 
           quantity,
 
           unitPrice: new Prisma.Decimal(unitPrice),
 
-          costPriceAtSale: product.costPrice,
+          costPriceAtSale: new Prisma.Decimal(unitCost),
 
           sellingPriceAtSale: new Prisma.Decimal(unitPrice),
 
@@ -411,8 +464,10 @@ export const saleService = {
         customerName: sale.customer?.name || 'Walk-in Customer',
       }
 
-      // 9. Deduct stock & create logs
-      for (const { product, quantity } of productsWithItems) {
+      // 9. Deduct stock & create logs (skip for custom/repair service items)
+      for (const { product, quantity, isCustom } of productsWithItems) {
+        if (isCustom) continue
+
         const newStock = product.currentStock - quantity
 
         await tx.product.update({
@@ -653,6 +708,181 @@ export const saleService = {
       data: {
         isDeleted: true,
       },
+    })
+  },
+
+  async returnItems(
+    saleId: string,
+    returns: Array<{ saleItemId: string; quantity: number }>,
+    userId: string,
+    reason?: string
+  ) {
+    return prisma.$transaction(async (tx) => {
+      const sale = await tx.sale.findUnique({
+        where: { id: saleId },
+        include: { saleItems: true },
+      })
+
+      if (!sale) throw new Error('Sale not found')
+      if (sale.isDeleted) throw new Error('Cannot return items from a deleted sale')
+
+      const validReturns = returns.filter((r) => Number(r.quantity) > 0)
+      if (validReturns.length === 0) {
+        throw new Error('Select at least one item quantity to return')
+      }
+
+      const itemMap = new Map(sale.saleItems.map((i) => [i.id, i]))
+      const returnedSummary: string[] = []
+
+      for (const ret of validReturns) {
+        const item = itemMap.get(ret.saleItemId)
+        if (!item) throw new Error('Invoice item not found')
+
+        const returnQty = Math.floor(Number(ret.quantity))
+        if (returnQty <= 0 || returnQty > item.quantity) {
+          throw new Error(`Invalid return quantity for ${item.productName}`)
+        }
+
+        const isServiceItem = item.sku === 'SERVICE' || item.sku === 'SERVICE-CUSTOM'
+
+        // Restore stock for physical products
+        if (!isServiceItem) {
+          const product = await tx.product.findUnique({ where: { id: item.productId } })
+          if (product) {
+            const newStock = product.currentStock + returnQty
+            await tx.product.update({
+              where: { id: product.id },
+              data: { currentStock: newStock },
+            })
+            await tx.inventoryLog.create({
+              data: {
+                productId: product.id,
+                userId,
+                actionType: InventoryActionTypes.RETURN,
+                previousStock: product.currentStock,
+                changedQuantity: returnQty,
+                newStock,
+                referenceType: 'SALE_RETURN',
+                referenceId: sale.id,
+                reason: reason?.trim()
+                  ? `Return (${sale.invoiceNumber}): ${reason.trim()}`
+                  : `Return from invoice ${sale.invoiceNumber}`,
+              },
+            })
+          }
+        }
+
+        const remainingQty = item.quantity - returnQty
+        returnedSummary.push(`${item.productName} ×${returnQty}`)
+
+        if (remainingQty === 0) {
+          await tx.saleItem.delete({ where: { id: item.id } })
+        } else {
+          const unitPrice = Number(item.unitPrice)
+          const unitCost = Number(item.costPriceAtSale)
+          const discPct = Number(item.discountPercent)
+          const itemGross = unitPrice * remainingQty
+          const itemDiscAmount = (itemGross * discPct) / 100
+          const itemNet = itemGross - itemDiscAmount
+          const itemCost = unitCost * remainingQty
+
+          await tx.saleItem.update({
+            where: { id: item.id },
+            data: {
+              quantity: remainingQty,
+              discountAmount: new Prisma.Decimal(itemDiscAmount),
+              totalPrice: new Prisma.Decimal(itemNet),
+              totalCost: new Prisma.Decimal(itemCost),
+              profit: new Prisma.Decimal(itemNet - itemCost),
+            },
+          })
+        }
+      }
+
+      // Recalculate sale totals from remaining items
+      const remainingItems = await tx.saleItem.findMany({ where: { saleId: sale.id } })
+      const newSubtotal = remainingItems.reduce((sum, i) => sum + Number(i.totalPrice), 0)
+      const newTotalCost = remainingItems.reduce((sum, i) => sum + Number(i.totalCost), 0)
+
+      const discountValue = Number(sale.discountValue) || 0
+      let newDiscountAmount = 0
+      if (sale.discountType === DiscountTypes.PERCENTAGE) {
+        newDiscountAmount = (newSubtotal * discountValue) / 100
+      } else {
+        newDiscountAmount = Math.min(newSubtotal, discountValue)
+      }
+
+      const taxableAmount = Math.max(0, newSubtotal - newDiscountAmount)
+      const gstPercentage = Number(sale.gstPercentage) || 0
+      const newTaxAmount = (taxableAmount * gstPercentage) / 100
+      const newGrandTotal = taxableAmount + newTaxAmount
+      const newTotalProfit = newSubtotal - newTotalCost - newDiscountAmount
+
+      const prevPaid = Number(sale.paidAmount)
+      const prevDue = Number(sale.dueAmount)
+      const refundAmount = Math.max(0, prevPaid - newGrandTotal)
+      const newPaid = Math.min(prevPaid, newGrandTotal)
+      const newDue = Math.max(0, newGrandTotal - newPaid)
+
+      let newStatus: PaymentStatus = PaymentStatuses.PAID
+      if (newGrandTotal === 0) {
+        newStatus = PaymentStatuses.PAID
+      } else if (newPaid === 0) {
+        newStatus = PaymentStatuses.UNPAID
+      } else if (newDue > 0) {
+        newStatus = PaymentStatuses.PARTIAL
+      }
+
+      // Adjust registered customer pending balance if due decreased
+      const dueReduction = Math.max(0, prevDue - newDue)
+      if (sale.customerId && dueReduction > 0) {
+        const customer = await tx.customer.findUnique({ where: { id: sale.customerId } })
+        if (customer) {
+          const nextPending = Math.max(0, Number(customer.pendingAmount) - dueReduction)
+          await tx.customer.update({
+            where: { id: customer.id },
+            data: { pendingAmount: new Prisma.Decimal(nextPending) },
+          })
+        }
+      }
+
+      const dateLabel = new Date().toLocaleDateString('en-IN', {
+        day: '2-digit',
+        month: 'short',
+        year: 'numeric',
+      })
+      const noteLine = `[Return ${dateLabel}] ${returnedSummary.join(', ')}${refundAmount > 0 ? ` • Refund: ₹${refundAmount.toFixed(2)}` : ''}${reason?.trim() ? ` • ${reason.trim()}` : ''}`
+      const updatedNotes = sale.notes ? `${sale.notes}\n${noteLine}` : noteLine
+
+      const updatedSale = await tx.sale.update({
+        where: { id: sale.id },
+        data: {
+          subtotal: new Prisma.Decimal(newSubtotal),
+          discountAmount: new Prisma.Decimal(newDiscountAmount),
+          taxAmount: new Prisma.Decimal(newTaxAmount),
+          grandTotal: new Prisma.Decimal(newGrandTotal),
+          totalProfit: new Prisma.Decimal(newTotalProfit),
+          paidAmount: new Prisma.Decimal(newPaid),
+          dueAmount: new Prisma.Decimal(newDue),
+          paymentStatus: newStatus,
+          notes: updatedNotes,
+        },
+        include: {
+          customer: true,
+          user: true,
+          saleItems: { include: { product: true } },
+          payments: true,
+        },
+      })
+
+      return {
+        sale: {
+          ...updatedSale,
+          customerName: updatedSale.customer?.name || 'Walk-in Customer',
+        },
+        refundAmount,
+        dueReduction,
+      }
     })
   },
 }

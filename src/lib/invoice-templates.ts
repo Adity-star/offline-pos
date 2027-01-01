@@ -177,7 +177,7 @@ function numberToIndianWords(amount: number): string {
 // THERMAL RECEIPT
 // ============================================================================
 
-function renderThermalLineItems(sale: PrintableSale): string {
+function renderThermalLineItems(sale: PrintableSale, symbol: string = '₹'): string {
   return sale.items
     .map((item) => {
       const name = item.product?.name ?? item.productName ?? 'Item'
@@ -186,9 +186,20 @@ function renderThermalLineItems(sale: PrintableSale): string {
       const rate = Number(item.saleRate ?? item.unitPrice ?? listingPrice)
       const qty = item.quantity
       const gross = rate * qty
-      const lineTotal = Number(item.totalPrice ?? gross)
+      const discPct = Number(item.discountPercent ?? item.discPercent ?? 0)
+      const itemDiscAmount =
+        item.discountAmount != null
+          ? Number(item.discountAmount)
+          : discPct > 0
+            ? (gross * discPct) / 100
+            : 0
+      const lineTotal = Number(item.totalPrice ?? (gross - itemDiscAmount))
+      const discLine =
+        itemDiscAmount > 0
+          ? `<div style="font-size:9px;color:#444">Disc${discPct > 0 ? ` ${discPct}%` : ''}: -${formatMoney(itemDiscAmount, symbol)}</div>`
+          : ''
       return `<tr>
-        <td class="item-name"><div style="font-weight:600">${name}</div>${sku ? `<div style="font-size:9px;color:#666">SKU: ${sku}</div>` : ''}</td>
+        <td class="item-name"><div style="font-weight:600">${name}</div>${sku ? `<div style="font-size:9px;color:#666">SKU: ${sku}</div>` : ''}${discLine}</td>
         <td class="text-center">${qty}</td>
         <td class="text-right">${rate.toFixed(2)}</td>
         <td class="text-right">${lineTotal.toFixed(2)}</td>
@@ -207,14 +218,30 @@ export const generateThermalReceiptHTML = (
   const is58mm = paperWidth === '58mm'
 
   let calculatedSubtotal = 0
+  let totalItemDiscount = 0
   sale.items.forEach(item => {
     const rate = Number(item.saleRate ?? item.unitPrice ?? item.listingPrice ?? 0)
-    calculatedSubtotal += rate * item.quantity
+    const gross = rate * item.quantity
+    const discPct = Number(item.discountPercent ?? item.discPercent ?? 0)
+    const itemDisc =
+      item.discountAmount != null
+        ? Number(item.discountAmount)
+        : discPct > 0
+          ? (gross * discPct) / 100
+          : 0
+    totalItemDiscount += itemDisc
+    calculatedSubtotal += Math.max(0, gross - itemDisc)
   })
 
   const subtotal = Number(sale.subtotal) || calculatedSubtotal
+  const discountAmount = Number(sale.discountAmount) || 0
+  const discountLabel =
+    sale.discountType === 'PERCENTAGE' && Number(sale.discountValue) > 0
+      ? `Discount (${Number(sale.discountValue)}%):`
+      : 'Discount:'
   const gstAmount = Number(sale.taxAmount) || Number(sale.labourCost) || 0
-  const grandTotal = Number(sale.grandTotal) || (subtotal + gstAmount)
+  const grandTotal = Number(sale.grandTotal) || Math.max(0, subtotal - discountAmount + gstAmount)
+  const totalSavings = totalItemDiscount + discountAmount
 
   return `<!DOCTYPE html>
 <html>
@@ -235,6 +262,7 @@ export const generateThermalReceiptHTML = (
   .item-name { max-width: ${is58mm ? '24mm' : '38mm'}; word-break: break-word; }
   .totals-row { display: flex; justify-content: space-between; margin: 2px 0; font-size: ${is58mm ? '10px' : '11px'}; }
   .grand-total { font-size: ${is58mm ? '13px' : '16px'}; font-weight: bold; padding-top: 4px; border-top: 1px dashed #000; margin-top: 2px; }
+  .savings-row { text-align: center; font-size: ${is58mm ? '9.5px' : '10.5px'}; font-weight: bold; margin-top: 3px; }
   .footer { font-size: ${is58mm ? '9px' : '10px'}; text-align: center; margin-top: 8px; }
 </style>
 </head>
@@ -270,13 +298,15 @@ export const generateThermalReceiptHTML = (
       <th class="text-right" style="width:${is58mm ? '22%' : '21%'}">Total</th>
     </tr>
   </thead>
-  <tbody>${renderThermalLineItems(sale)}</tbody>
+  <tbody>${renderThermalLineItems(sale, symbol)}</tbody>
 </table>
 
 <div class="sep" style="padding-top:2px">
   <div class="totals-row"><span>Subtotal:</span><span>${formatMoney(subtotal, symbol)}</span></div>
+  ${discountAmount > 0 ? `<div class="totals-row"><span>${discountLabel}</span><span>-${formatMoney(discountAmount, symbol)}</span></div>` : ''}
   ${gstAmount > 0 ? `<div class="totals-row"><span>GST:</span><span>+${formatMoney(gstAmount, symbol)}</span></div>` : ''}
   <div class="totals-row grand-total"><span>Grand Total:</span><span>${formatMoney(grandTotal, symbol)}</span></div>
+  ${totalSavings > 0 ? `<div class="savings-row">You Saved: ${formatMoney(totalSavings, symbol)}</div>` : ''}
   ${sale.paymentStatus && sale.paymentStatus !== 'PAID' ? `<div class="totals-row" style="color:#dc2626"><span>Status:</span><span>${sale.paymentStatus}</span></div>` : ''}
 </div>
 

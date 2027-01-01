@@ -35,6 +35,51 @@ export function setupBackupIpc() {
     }
   })
 
+  ipcMain.handle('backup:status', async () => {
+    try {
+      return await backupManager.getBackupStatus()
+    } catch (error) {
+      console.error('Backup status error:', error)
+      return {
+        lastBackupAt: null,
+        lastBackupName: null,
+        daysSinceBackup: null,
+        totalBackups: 0,
+        secondaryBackupDir: null,
+        secondaryDirAvailable: false,
+      }
+    }
+  })
+
+  ipcMain.handle('backup:choose-secondary-dir', async () => {
+    try {
+      const { canceled, filePaths } = await dialog.showOpenDialog({
+        title: 'Choose Secondary Backup Folder (USB / Google Drive)',
+        properties: ['openDirectory', 'createDirectory'],
+      })
+      if (canceled || filePaths.length === 0) {
+        return { success: false, cancelled: true }
+      }
+      backupManager.setSecondaryDir(filePaths[0])
+      const status = await backupManager.getBackupStatus()
+      return { success: true, status }
+    } catch (error: any) {
+      console.error('Choose secondary dir error:', error)
+      return { success: false, error: error.message }
+    }
+  })
+
+  ipcMain.handle('backup:clear-secondary-dir', async () => {
+    try {
+      backupManager.setSecondaryDir(null)
+      const status = await backupManager.getBackupStatus()
+      return { success: true, status }
+    } catch (error: any) {
+      console.error('Clear secondary dir error:', error)
+      return { success: false, error: error.message }
+    }
+  })
+
   ipcMain.handle('backup:restore', async (event, filePath?: string) => {
     try {
       let pathToRestore = filePath

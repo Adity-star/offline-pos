@@ -25,10 +25,25 @@ export function resolveActiveDatabasePath(): string {
   return path.join(appData, 'ak-software', 'shop.db')
 }
 
+export interface BackupConfig {
+  secondaryBackupDir: string | null
+}
+
+export interface BackupStatus {
+  lastBackupAt: string | null
+  lastBackupName: string | null
+  daysSinceBackup: number | null
+  totalBackups: number
+  secondaryBackupDir: string | null
+  secondaryDirAvailable: boolean
+}
+
 export class BackupManager {
   private dbPath: string
 
   private backupDir: string
+
+  private configPath: string
 
   constructor() {
     // Match exact SQLite database location used by Prisma & init-db
@@ -41,6 +56,9 @@ export class BackupManager {
       'OfflinePOS_Backups'
     )
 
+    // CONFIG FILE FOR OPTIONAL SECONDARY (USB / GOOGLE DRIVE) FOLDER
+    this.configPath = path.join(app.getPath('userData'), 'backup-config.json')
+
     // CREATE BACKUP DIRECTORY
     if (!fs.existsSync(this.backupDir)) {
       fs.mkdirSync(this.backupDir, {
@@ -50,6 +68,59 @@ export class BackupManager {
 
     console.log('Database path:', this.dbPath)
     console.log('Backup directory:', this.backupDir)
+  }
+
+  getConfig(): BackupConfig {
+    try {
+      if (fs.existsSync(this.configPath)) {
+        const raw = fs.readFileSync(this.configPath, 'utf-8')
+        const parsed = JSON.parse(raw)
+        return {
+          secondaryBackupDir:
+            typeof parsed?.secondaryBackupDir === 'string' && parsed.secondaryBackupDir.trim()
+              ? parsed.secondaryBackupDir.trim()
+              : null,
+        }
+      }
+    } catch (err) {
+      console.warn('Could not read backup config:', err)
+    }
+    return { secondaryBackupDir: null }
+  }
+
+  setSecondaryDir(dir: string | null): BackupConfig {
+    const config: BackupConfig = {
+      secondaryBackupDir: dir && dir.trim() ? dir.trim() : null,
+    }
+    try {
+      fs.mkdirSync(path.dirname(this.configPath), { recursive: true })
+      fs.writeFileSync(this.configPath, JSON.stringify(config, null, 2), 'utf-8')
+    } catch (err) {
+      console.error('Could not save backup config:', err)
+      throw err
+    }
+    return config
+  }
+
+  private copyToSecondary(sourceFilePath: string, fileName: string): {
+    secondaryCopyPath?: string
+    secondaryError?: string
+  } {
+    const { secondaryBackupDir } = this.getConfig()
+    if (!secondaryBackupDir) return {}
+
+    try {
+      if (!fs.existsSync(secondaryBackupDir)) {
+        return { secondaryError: `Secondary folder not accessible: ${secondaryBackupDir}` }
+      }
+      const destPath = path.join(secondaryBackupDir, fileName)
+      fs.copyFileSync(sourceFilePath, destPath)
+      console.log('Secondary backup copied:', destPath)
+      return { secondaryCopyPath: destPath }
+    } catch (err: any) {
+      console.warn('Secondary backup copy failed:', err)
+      return { secondaryError: err?.message || 'Failed to copy to secondary folder' }
+    }
   }
 
   private pruneOldBackups() {
@@ -87,6 +158,7 @@ export class BackupManager {
       zip.writeZip(autoFilePath)
       console.log('Daily auto-backup created:', autoFilePath)
 
+      this.copyToSecondary(autoFilePath, autoFileName)
       this.pruneOldBackups()
     } catch (err) {
       console.error('Daily auto-backup failed:', err)
@@ -96,6 +168,8 @@ export class BackupManager {
   async createBackup(): Promise<{
     success: boolean
     filePath?: string
+    secondaryCopyPath?: string
+    secondaryError?: string
     error?: string
   }> {
     try {
@@ -129,9 +203,16 @@ export class BackupManager {
 
       console.log('Backup created:', backupFilePath)
 
+      const { secondaryCopyPath, secondaryError } = this.copyToSecondary(
+        backupFilePath,
+        backupFileName
+      )
+
       return {
         success: true,
         filePath: backupFilePath,
+        secondaryCopyPath,
+        secondaryError,
       }
     } catch (error: any) {
       console.error('Backup failed:', error)
@@ -139,6 +220,39 @@ export class BackupManager {
         success: false,
         error: error?.message || 'Backup failed',
       }
+    }
+  }
+
+  async getBackupStatus(): Promise<BackupStatus> {
+    const backups = await this.listBackups()
+    const { secondaryBackupDir } = this.getConfig()
+    const secondaryDirAvailable = Boolean(
+      secondaryBackupDir && fs.existsSync(secondaryBackupDir)
+    )
+
+    if (backups.length === 0) {
+      return {
+        lastBackupAt: null,
+        lastBackupName: null,
+        daysSinceBackup: null,
+        totalBackups: 0,
+        secondaryBackupDir,
+        secondaryDirAvailable,
+      }
+    }
+
+    const latest = backups[0]
+    const lastDate = new Date(latest.createdAt)
+    const diffMs = Math.max(0, Date.now() - lastDate.getTime())
+    const daysSinceBackup = Math.floor(diffMs / (1000 * 60 * 60 * 24))
+
+    return {
+      lastBackupAt: lastDate.toISOString(),
+      lastBackupName: latest.name,
+      daysSinceBackup,
+      totalBackups: backups.length,
+      secondaryBackupDir,
+      secondaryDirAvailable,
     }
   }
 

@@ -114,6 +114,9 @@ export default function BillingPage() {
         customerMobile: customer.mobile?.trim() || null,
         items: items.map((i) => ({
           productId: i.productId,
+          name: i.isCustom ? i.name : undefined,
+          buyRate: i.isCustom ? i.buyRate : undefined,
+          isCustom: Boolean(i.isCustom),
           quantity: i.quantity,
           saleRate: i.saleRate,
           discountPercent: i.discountPercent || 0,

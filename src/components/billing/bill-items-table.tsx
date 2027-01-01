@@ -59,7 +59,9 @@ export function BillItemsTable() {
                 <TableCell className="font-medium text-muted-foreground">{index + 1}</TableCell>
                 <TableCell>
                   <div className="font-medium">{item.name}</div>
-                  <div className="text-xs text-muted-foreground">Max Stock: {item.maxStock}</div>
+                  <div className="text-xs text-muted-foreground">
+                    {item.isCustom ? 'Repair / Custom Service' : `Max Stock: ${item.maxStock}`}
+                  </div>
                 </TableCell>
                 <TableCell className="text-right">
                   <div className="flex items-center justify-end">
@@ -148,14 +150,14 @@ export function BillItemsTable() {
                       }}
                       onClick={(e) => (e.target as HTMLInputElement).select()}
                       min={1}
-                      max={item.maxStock}
+                      max={item.isCustom ? undefined : item.maxStock}
                     />
                     <Button
                       variant="outline"
                       size="icon"
                       className="h-8 w-8"
                       onClick={() => updateQuantity(item.productId, item.quantity + 1)}
-                      disabled={item.quantity >= item.maxStock}
+                      disabled={!item.isCustom && item.quantity >= item.maxStock}
                     >
                       <Plus className="h-3 w-3" />
                     </Button>

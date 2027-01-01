@@ -203,11 +203,20 @@ export async function POST(request: NextRequest) {
       items: body.items.map(
         (item: {
           productId: string
+          name?: string
+          buyRate?: number
+          isCustom?: boolean
           quantity: number
           saleRate?: number
           discountPercent?: number
         }) => ({
           productId: item.productId,
+
+          name: item.name,
+
+          buyRate: item.buyRate != null ? Number(item.buyRate) : undefined,
+
+          isCustom: Boolean(item.isCustom),
 
           quantity:
             Number(item.quantity) || 0,

@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import { useParams, useRouter } from 'next/navigation'
-import { ArrowLeft, Printer, Trash2, IndianRupee, CheckCircle2, AlertCircle, Clock, Banknote, Smartphone, CreditCard, Building2 } from 'lucide-react'
+import { ArrowLeft, Printer, Trash2, IndianRupee, CheckCircle2, AlertCircle, Clock, Banknote, Smartphone, CreditCard, Building2, RotateCcw } from 'lucide-react'
 import { format } from 'date-fns'
 
 import { PageHeader } from '@/components/shared/page-header'
@@ -52,6 +52,58 @@ export default function SaleDetailPage() {
   const [payMode, setPayMode] = useState<'CASH' | 'UPI' | 'CARD' | 'CREDIT'>('CASH')
   const [payNotes, setPayNotes] = useState('')
   const [isRecordingPayment, setIsRecordingPayment] = useState(false)
+
+  // Return / Exchange dialog state
+  const [isReturnOpen, setIsReturnOpen] = useState(false)
+  const [returnQuantities, setReturnQuantities] = useState<Record<string, number>>({})
+  const [returnReason, setReturnReason] = useState('')
+  const [isProcessingReturn, setIsProcessingReturn] = useState(false)
+
+  const handleOpenReturnDialog = () => {
+    const initial: Record<string, number> = {}
+    for (const item of (sale?.saleItems ?? sale?.items ?? [])) {
+      initial[item.id] = 0
+    }
+    setReturnQuantities(initial)
+    setReturnReason('')
+    setIsReturnOpen(true)
+  }
+
+  const handleProcessReturn = async () => {
+    const itemsToReturn = Object.entries(returnQuantities)
+      .filter(([, qty]) => qty > 0)
+      .map(([saleItemId, quantity]) => ({ saleItemId, quantity }))
+
+    if (itemsToReturn.length === 0) {
+      toast.error('Select at least one item quantity to return')
+      return
+    }
+
+    try {
+      setIsProcessingReturn(true)
+      const res = await fetch(`/api/sales/${sale.id}/return`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          items: itemsToReturn,
+          reason: returnReason.trim() || undefined,
+        }),
+      })
+      const data = await res.json()
+      if (!res.ok) throw new Error(data.error || 'Failed to process return')
+
+      const refundMsg = data.refundAmount > 0
+        ? ` Refund to customer: ₹${Number(data.refundAmount).toFixed(2)}.`
+        : ''
+      toast.success(`Return processed & stock updated.${refundMsg}`)
+      setIsReturnOpen(false)
+      await loadSale()
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Return failed')
+    } finally {
+      setIsProcessingReturn(false)
+    }
+  }
 
   const loadSale = async () => {
     if (!params.id) return
@@ -197,6 +249,11 @@ export default function SaleDetailPage() {
             >
               <IndianRupee className="w-4 h-4 mr-2" />
               Collect Payment
+            </Button>
+          )}
+          {lineItems.length > 0 && (
+            <Button variant="outline" onClick={handleOpenReturnDialog}>
+              <RotateCcw className="w-4 h-4 mr-2" /> Return / Exchange
             </Button>
           )}
           <Button variant="outline" onClick={handlePrint} disabled={isPrinting}>
@@ -356,6 +413,16 @@ export default function SaleDetailPage() {
                 </div>
               )}
 
+              {/* Return / Invoice Notes */}
+              {sale.notes && (
+                <div className="mt-2 pt-2 border-t space-y-1">
+                  <div className="text-xs text-muted-foreground font-medium uppercase tracking-wide">Notes / Returns</div>
+                  <div className="text-xs whitespace-pre-line text-muted-foreground bg-muted/40 rounded-md p-2 border">
+                    {sale.notes}
+                  </div>
+                </div>
+              )}
+
               {canRecordPayment && (
                 <Button
                   className="w-full mt-2"
@@ -467,6 +534,95 @@ export default function SaleDetailPage() {
             </Button>
             <Button onClick={handleRecordPayment} disabled={isRecordingPayment || !payAmount}>
               {isRecordingPayment ? 'Recording...' : 'Record Payment'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Return / Exchange Dialog */}
+      <Dialog open={isReturnOpen} onOpenChange={setIsReturnOpen}>
+        <DialogContent className="sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <RotateCcw className="h-5 w-5 text-primary" />
+              Return / Exchange Items
+            </DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4 py-2">
+            <p className="text-xs text-muted-foreground">
+              Choose the quantity being returned for each item. Physical products are automatically added back to inventory stock, and the invoice total & balance are recalculated.
+            </p>
+
+            <div className="border rounded-md divide-y max-h-64 overflow-auto">
+              {lineItems.map((item: any) => {
+                const maxQty = Number(item.quantity) || 0
+                const retQty = returnQuantities[item.id] ?? 0
+                const unitPrice = Number(item.unitPrice ?? item.sellingPriceAtSale ?? 0)
+                const isService = item.sku === 'SERVICE' || item.sku === 'SERVICE-CUSTOM'
+
+                return (
+                  <div key={item.id} className="flex items-center justify-between gap-3 p-3 text-sm">
+                    <div className="min-w-0">
+                      <div className="font-medium truncate">{item.productName ?? item.product?.name ?? 'Item'}</div>
+                      <div className="text-xs text-muted-foreground">
+                        Sold: {maxQty} × ₹{unitPrice.toFixed(2)}
+                        {isService ? ' • Service (no stock)' : ''}
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-2 shrink-0">
+                      <Label className="text-xs text-muted-foreground">Return:</Label>
+                      <Input
+                        type="number"
+                        min={0}
+                        max={maxQty}
+                        step={1}
+                        value={retQty}
+                        onChange={(e) => {
+                          const val = Math.max(0, Math.min(maxQty, parseInt(e.target.value, 10) || 0))
+                          setReturnQuantities((prev) => ({ ...prev, [item.id]: val }))
+                        }}
+                        className="w-20 h-8 text-center font-semibold"
+                      />
+                    </div>
+                  </div>
+                )
+              })}
+            </div>
+
+            <div className="space-y-1.5">
+              <Label htmlFor="return-reason">Reason (optional)</Label>
+              <Input
+                id="return-reason"
+                value={returnReason}
+                onChange={(e) => setReturnReason(e.target.value)}
+                placeholder="e.g. Defective piece, wrong model, customer exchange"
+              />
+            </div>
+
+            {(() => {
+              const estimatedReturn = lineItems.reduce((sum: number, item: any) => {
+                const retQty = returnQuantities[item.id] ?? 0
+                if (retQty <= 0) return sum
+                const unitPrice = Number(item.unitPrice ?? item.sellingPriceAtSale ?? 0)
+                const discPct = Number(item.discountPercent ?? 0)
+                const gross = unitPrice * retQty
+                return sum + (gross - (gross * discPct) / 100)
+              }, 0)
+              if (estimatedReturn <= 0) return null
+              return (
+                <div className="bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 rounded-md px-3 py-2 flex justify-between text-sm font-medium text-amber-800 dark:text-amber-200">
+                  <span>Estimated Return Value</span>
+                  <span>₹{estimatedReturn.toFixed(2)}</span>
+                </div>
+              )
+            })()}
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setIsReturnOpen(false)} disabled={isProcessingReturn}>
+              Cancel
+            </Button>
+            <Button onClick={handleProcessReturn} disabled={isProcessingReturn}>
+              {isProcessingReturn ? 'Processing...' : 'Confirm Return'}
             </Button>
           </DialogFooter>
         </DialogContent>
